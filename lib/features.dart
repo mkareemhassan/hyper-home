@@ -300,7 +300,7 @@ class _WeeklyScreenState extends State<WeeklyScreen> {
                       child: Row(children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(10),
-                          child: Image.asset(x.img, width: 42, height: 42, fit: BoxFit.cover),
+                          child: PImg(x.img, width: 42, height: 42, fit: BoxFit.cover),
                         ),
                         const SizedBox(width: 10),
                         Expanded(

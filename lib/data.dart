@@ -34,6 +34,9 @@ class Product {
   final String id;
   final String name;
   final String cat;
+  /// مصدر صورة المنتج: ملف مضمّن (assets/products/...) أو رابط https.
+  /// الداشبورد هيبعت الرابط هنا: بيتكتب في `products` تحت وبس، والشاشات
+  /// بتقراه من `img` — مفيش صورة متكررة جوه أي ويدجت.
   final String img;
   final String unit;
   final String desc;

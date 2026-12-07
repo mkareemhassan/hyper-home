@@ -152,7 +152,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(width: 10),
             ClipRRect(
               borderRadius: BorderRadius.circular(14),
-              child: Image.asset(products[0].img, width: 86, height: 86, fit: BoxFit.cover),
+              child: PImg(products[0].img, width: 86, height: 86, fit: BoxFit.cover),
             ),
           ]),
         ),
@@ -226,7 +226,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: Image.asset(c.img, fit: BoxFit.cover),
+                    child: PImg(c.img, fit: BoxFit.cover),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -304,7 +304,7 @@ class _OfferCard extends StatelessWidget {
             child: ClipRRect(
               borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
               child: Stack(fit: StackFit.expand, children: [
-                Image.asset(p.img, fit: BoxFit.cover),
+                PImg(p.img, fit: BoxFit.cover),
                 if (p.hasOffer) Positioned(top: 6, right: 6, child: OffBadge(p.off)),
                 if (!p.stock)
                   Positioned.fill(
@@ -360,7 +360,7 @@ class ProductCard extends StatelessWidget {
             child: ClipRRect(
               borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
               child: Stack(fit: StackFit.expand, children: [
-                Image.asset(p.img, fit: BoxFit.cover),
+                PImg(p.img, fit: BoxFit.cover),
                 if (p.hasOffer) Positioned(top: 8, right: 8, child: OffBadge(p.off)),
                 if (!p.stock)
                   Positioned.fill(
@@ -436,7 +436,7 @@ class CategoriesScreen extends StatelessWidget {
                         borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
                         child: SizedBox(
                           width: double.infinity,
-                          child: Image.asset(c.img, fit: BoxFit.cover),
+                          child: PImg(c.img, fit: BoxFit.cover),
                         ),
                       ),
                     ),
@@ -545,7 +545,7 @@ class _ProductScreenState extends State<ProductScreen> {
                 SizedBox(
                   height: 290,
                   width: double.infinity,
-                  child: Image.asset(p.img, fit: BoxFit.cover),
+                  child: PImg(p.img, fit: BoxFit.cover),
                 ),
                 Positioned(
                   top: 0,
@@ -681,7 +681,7 @@ class _ProductScreenState extends State<ProductScreen> {
                     behavior: SnackBarBehavior.floating,
                     backgroundColor: C.ink,
                   ));
-                } : null,
+                    } : null),
               ),
             ]),
           ),
@@ -698,7 +698,7 @@ class _ProductScreenState extends State<ProductScreen> {
       child: Row(children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(10),
-          child: Image.asset(x.img, width: 44, height: 44, fit: BoxFit.cover),
+          child: PImg(x.img, width: 44, height: 44, fit: BoxFit.cover),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -863,7 +863,7 @@ class CartScreen extends StatelessWidget {
       child: Row(children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(12),
-          child: Image.asset(l.p.img, width: 62, height: 62, fit: BoxFit.cover),
+          child: PImg(l.p.img, width: 62, height: 62, fit: BoxFit.cover),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -1296,7 +1296,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 padding: const EdgeInsets.only(left: 6),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: Image.asset(l.p.img, width: 44, height: 44, fit: BoxFit.cover),
+                  child: PImg(l.p.img, width: 44, height: 44, fit: BoxFit.cover),
                 ),
               )),
           const Spacer(),

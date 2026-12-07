@@ -6,6 +6,39 @@ void go(BuildContext c, Widget w) {
   Navigator.of(c).push(MaterialPageRoute(builder: (_) => w));
 }
 
+/// صورة منتج أو قسم. المصدر ممكن يكون ملف مضمّن في التطبيق أو رابط جاي من
+/// الداشبورد — نفس الواجهة بتشتغل مع الاتنين، فمفيش صور مكتوبة جوه الشاشات.
+class PImg extends StatelessWidget {
+  final String src;
+  final double? width;
+  final double? height;
+  final BoxFit fit;
+  final BorderRadius? radius;
+  const PImg(this.src, {super.key, this.width, this.height, this.fit = BoxFit.cover, this.radius});
+
+  bool get isUrl => src.startsWith('http://') || src.startsWith('https://');
+
+  @override
+  Widget build(BuildContext context) {
+    final img = isUrl
+        ? Image.network(
+            src,
+            width: width,
+            height: height,
+            fit: fit,
+            errorBuilder: (context, error, stack) => Container(
+              width: width,
+              height: height,
+              color: C.soft,
+              child: const Icon(Icons.image_not_supported_outlined, color: C.grey, size: 20),
+            ),
+          )
+        : Image.asset(src, width: width, height: height, fit: fit);
+    if (radius == null) return img;
+    return ClipRRect(borderRadius: radius!, child: img);
+  }
+}
+
 class SectionHead extends StatelessWidget {
   final String title;
   final String? action;
