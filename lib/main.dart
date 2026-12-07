@@ -19,6 +19,7 @@ class HyperHomeApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
+        fontFamily: 'Cairo',
         scaffoldBackgroundColor: C.bg,
         colorScheme: ColorScheme.fromSeed(seedColor: C.blue),
         splashFactory: InkRipple.splashFactory,

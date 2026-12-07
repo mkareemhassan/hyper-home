@@ -21,8 +21,14 @@ class Img {
   static String p(String name) => 'assets/products/$name.jpg';
 }
 
-TextStyle ts(double size, FontWeight w, Color c, {double? h, double? ls}) =>
-    TextStyle(fontSize: size, fontWeight: w, color: c, height: h, letterSpacing: ls);
+TextStyle ts(double size, FontWeight w, Color c, {double? h, double? ls}) => TextStyle(
+      fontFamily: 'Cairo',
+      fontSize: size,
+      fontWeight: w,
+      color: c,
+      height: h,
+      letterSpacing: ls,
+    );
 
 class Product {
   final String id;
