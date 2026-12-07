@@ -103,10 +103,10 @@ class _ShellState extends State<Shell> {
                     width: 58,
                     height: 58,
                     decoration: BoxDecoration(
-                      color: C.yellow,
+                      color: C.blue,
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white, width: 4),
-                      boxShadow: [BoxShadow(color: C.yellow.withOpacity(0.45), blurRadius: 14, offset: const Offset(0, 6))],
+                      boxShadow: [BoxShadow(color: C.blue.withOpacity(0.35), blurRadius: 14, offset: const Offset(0, 6))],
                     ),
                     child: Stack(alignment: Alignment.center, children: [
                       const Icon(Icons.shopping_cart, color: Colors.white, size: 26),

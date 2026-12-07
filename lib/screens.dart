@@ -90,28 +90,6 @@ class _HomeScreenState extends State<HomeScreen> {
               borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
             ),
             child: Row(children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: C.line),
-                ),
-                child: Stack(clipBehavior: Clip.none, children: [
-                  const Center(child: Icon(Icons.shopping_cart_outlined, color: C.blue, size: 22)),
-                  Positioned(
-                    top: -6,
-                    right: -6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                      decoration: BoxDecoration(color: C.red, borderRadius: BorderRadius.circular(9)),
-                      child: Text('${app.count}', style: ts(9, FontWeight.w800, Colors.white)),
-                    ),
-                  ),
-                ]),
-              ),
-              const SizedBox(width: 10),
               Expanded(
                 child: Container(
                   height: 42,
@@ -122,9 +100,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     border: Border.all(color: C.line),
                   ),
                   child: Row(children: [
+                    const Icon(Icons.search, color: C.grey, size: 20),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: TextField(
                         onChanged: (v) => setState(() => q = v.trim()),
+                        textAlign: TextAlign.right,
                         style: ts(12, FontWeight.w600, C.ink),
                         decoration: InputDecoration(
                           isDense: true,
@@ -134,8 +115,31 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    const Icon(Icons.search, color: C.grey, size: 20),
+                  ]),
+                ),
+              ),
+              const SizedBox(width: 10),
+              GestureDetector(
+                onTap: () => go(context, const CartScreen()),
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: C.line),
+                  ),
+                  child: Stack(clipBehavior: Clip.none, children: [
+                    const Center(child: Icon(Icons.shopping_cart_outlined, color: C.blue, size: 22)),
+                    Positioned(
+                      top: -6,
+                      left: -6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        decoration: BoxDecoration(color: C.red, borderRadius: BorderRadius.circular(9)),
+                        child: Text('${app.count}', style: ts(9, FontWeight.w800, Colors.white)),
+                      ),
+                    ),
                   ]),
                 ),
               ),
@@ -143,12 +147,12 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ]),
         Positioned(
-          top: top - 6,
+          top: top - 2,
           left: 0,
           right: 0,
           child: IgnorePointer(
             child: Center(
-              child: SizedBox(width: 186, height: 132, child: Image.asset(Img.logo, fit: BoxFit.contain)),
+              child: SizedBox(width: 134, height: 96, child: Image.asset(Img.logo, fit: BoxFit.contain)),
             ),
           ),
         ),
@@ -346,12 +350,12 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _offers(BuildContext context) {
     final list = offers;
     return SizedBox(
-      height: 196,
+      height: 168,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 0),
         itemCount: list.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        separatorBuilder: (_, __) => const SizedBox(width: 9),
         itemBuilder: (context, i) => _OfferCard(list[i]),
       ),
     );
@@ -392,7 +396,7 @@ class _OfferCard extends StatelessWidget {
     return GestureDetector(
       onTap: () => go(context, ProductScreen(p)),
       child: SizedBox(
-        width: 128,
+        width: 86,
         child: Stack(clipBehavior: Clip.none, children: [
           Container(
             decoration: BoxDecoration(
@@ -402,7 +406,7 @@ class _OfferCard extends StatelessWidget {
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               SizedBox(
-                height: 92,
+                height: 64,
                 child: ClipRRect(
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
                   child: Stack(fit: StackFit.expand, children: [
@@ -424,14 +428,16 @@ class _OfferCard extends StatelessWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                padding: const EdgeInsets.fromLTRB(6, 5, 6, 6),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11, FontWeight.w700, C.ink)),
+                  Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(9, FontWeight.w700, C.ink)),
                   const SizedBox(height: 3),
-                  Text(money(p.price), style: ts(12, FontWeight.w800, C.red)),
+                  FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight,
+                    child: Text(money(p.price), style: ts(11, FontWeight.w800, C.red))),
                   if (p.hasOffer)
-                    Text(money(p.oldPrice!),
-                        style: ts(9, FontWeight.w500, C.grey).copyWith(decoration: TextDecoration.lineThrough)),
+                    FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight,
+                      child: Text(money(p.oldPrice!),
+                          style: ts(8, FontWeight.w500, C.grey).copyWith(decoration: TextDecoration.lineThrough))),
                 ]),
               ),
             ]),

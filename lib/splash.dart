@@ -16,7 +16,8 @@ class _SplashGateState extends State<SplashGate> with SingleTickerProviderStateM
   @override
   void initState() {
     super.initState();
-    c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
+    final qp = int.tryParse(Uri.base.queryParameters['splash'] ?? '');
+    c = AnimationController(vsync: this, duration: Duration(milliseconds: qp ?? 1500));
     c.addStatusListener((s) {
       if (s == AnimationStatus.completed && mounted) setState(() => done = true);
     });
