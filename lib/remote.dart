@@ -131,7 +131,6 @@ class Remote {
         'delivery_fee': 0,
         'total': o.total,
         'status': 'pending',
-        'items': items,
       };
       final res = await http
           .post(Uri.parse('$supaUrl/rest/v1/orders'),
