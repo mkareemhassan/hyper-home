@@ -720,7 +720,7 @@ class _AdminHomeState extends State<AdminHome> {
                           p.unit = unit.text.trim();
                           p.img = img.text.trim();
                           p.stock = stock;
-                          admin.saveProduct(p);
+                          admin.saveProduct(p!);
                         }
                         Navigator.of(ctx).pop();
                       },
