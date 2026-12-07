@@ -182,7 +182,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _promo() {
-    final basket = [products[0], products[1], products[6], products[9]];
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       height: 150,
@@ -190,26 +189,16 @@ class _HomeScreenState extends State<HomeScreen> {
         gradient: const LinearGradient(colors: [Color(0xFF0C3B93), Color(0xFF1450C8)], begin: Alignment.centerLeft, end: Alignment.centerRight),
         borderRadius: BorderRadius.circular(18),
       ),
-      child: Stack(children: [
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Stack(children: [
         Positioned(
-          left: 10,
-          top: 12,
-          bottom: 12,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: SizedBox(
-              width: 118,
-              child: Column(children: [
-                Expanded(child: Row(children: [
-                  Expanded(child: PImg(basket[0].img)),
-                  Expanded(child: PImg(basket[1].img)),
-                ])),
-                Expanded(child: Row(children: [
-                  Expanded(child: PImg(basket[2].img)),
-                  Expanded(child: PImg(basket[3].img)),
-                ])),
-              ]),
-            ),
+          left: 0,
+          top: 0,
+          bottom: 0,
+          child: SizedBox(
+            width: 158,
+            child: Image.asset('assets/banner_cart.jpg', fit: BoxFit.cover, alignment: Alignment.center),
           ),
         ),
         Positioned(
@@ -239,7 +228,8 @@ class _HomeScreenState extends State<HomeScreen> {
             Container(width: 6, height: 6, decoration: BoxDecoration(color: Colors.white.withOpacity(0.6), shape: BoxShape.circle)),
           ]),
         ),
-      ]),
+        ]),
+      ),
     );
   }
 
@@ -269,26 +259,20 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _cats(BuildContext context) {
-    return SizedBox(
-      height: 96,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
-        itemCount: cats.length + 1,
-        separatorBuilder: (_, __) => const SizedBox(width: 6),
-        itemBuilder: (context, i) {
-          if (i == cats.length) {
-            return _catCard(
-              context,
-              null,
-              'المزيد',
-              const Icon(Icons.more_horiz, color: C.blue, size: 22),
-              () => go(context, const CategoriesScreen()),
-            );
-          }
-          final c = cats[i];
-          return _catCard(context, c.img, c.name, null, () => go(context, CategoryScreen(c.name)));
-        },
+    final all = <Widget>[
+      _catCard(context, null, 'المزيد', const Icon(Icons.more_horiz, color: C.blue, size: 22),
+          () => go(context, const CategoriesScreen())),
+      ...cats.map((c) => _catCard(context, c.img, c.name, null, () => go(context, CategoryScreen(c.name)))),
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
+      child: Row(
+        children: [
+          for (var i = 0; i < all.length; i++) ...[
+            if (i > 0) const SizedBox(width: 6),
+            Expanded(child: all[i]),
+          ],
+        ],
       ),
     );
   }
@@ -297,8 +281,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 54,
-        padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
+        padding: const EdgeInsets.fromLTRB(3, 5, 3, 6),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
