@@ -226,11 +226,11 @@ class Remote {
               headers: _headers)
           .timeout(_timeout);
       final couRes = await http
-          .get(Uri.parse('$supaUrl/rest/v1/couriers?select=id,name,phone,status&order=created_at.asc'), headers: _headers)
+          .get(Uri.parse('$supaUrl/rest/v1/couriers?select=id,name,phone,username,status&order=created_at.asc'), headers: _headers)
           .timeout(_timeout);
       final ordRes = await http
           .get(
-              Uri.parse('$supaUrl/rest/v1/orders?select=order_number,customer_name,customer_phone,address,created_at,total,status,order_items(quantity)&order=created_at.desc&limit=100'),
+              Uri.parse('$supaUrl/rest/v1/orders?select=order_number,customer_name,customer_phone,address,created_at,total,status,couriers(name),order_items(quantity)&order=created_at.desc&limit=100'),
               headers: _headers)
           .timeout(_timeout);
       if (catRes.statusCode != 200 || proRes.statusCode != 200 || ordRes.statusCode != 200) {
@@ -288,6 +288,57 @@ class Remote {
   Future<bool> saveCourierRow({String? id, required Map<String, dynamic> row}) async {
     if (id == null || id.isEmpty) return _write('couriers', body: row);
     return _write('couriers?id=eq.$id', method: 'PATCH', body: row);
+  }
+
+  /// بينادي دالة على السيرفر (RPC). بيرجع الناتج أو null لو فشل.
+  Future<dynamic> rpc(String fn, Map<String, dynamic> args) async {
+    try {
+      final res = await http
+          .post(Uri.parse('$supaUrl/rest/v1/rpc/$fn'), headers: _headers, body: jsonEncode(args))
+          .timeout(_timeout);
+      if (res.statusCode >= 300) {
+        lastError = '$fn ${res.statusCode} ${utf8.decode(res.bodyBytes)}';
+        return null;
+      }
+      return jsonDecode(utf8.decode(res.bodyBytes));
+    } catch (e) {
+      lastError = e.toString();
+      return null;
+    }
+  }
+
+  /// إسناد الطلب لمندوب + تحويل حالته لـ«مع المندوب» في خطوة واحدة.
+  Future<bool> assignCourier(int no, String courierId) async {
+    final ok = await _write('orders?order_number=eq.HH-$no', method: 'PATCH', body: {
+      'courier_id': courierId,
+      'status': 'on_the_way',
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    try {
+      final rows = await http
+          .get(Uri.parse('$supaUrl/rest/v1/orders?select=id&order_number=eq.HH-$no'), headers: _headers)
+          .timeout(_timeout);
+      if (rows.statusCode == 200) {
+        final list = jsonDecode(utf8.decode(rows.bodyBytes)) as List;
+        if (list.isNotEmpty) {
+          final id = (list.first as Map<String, dynamic>)['id'];
+          await http
+              .post(Uri.parse('$supaUrl/rest/v1/order_status_history'),
+                  headers: {..._headers, 'Prefer': 'return=minimal'},
+                  body: jsonEncode([
+                    {'order_id': id, 'status': 'on_the_way', 'note': 'الطلب اتسند لمندوب'}
+                  ]))
+              .timeout(_timeout);
+        }
+      }
+    } catch (_) {}
+    return ok;
+  }
+
+  /// الأدمن بيحدد/يعيد ضبط كلمة سر المندوب (المخزّنة مشفّرة على السيرفر).
+  Future<bool> setCourierPassword(String courierId, String password) async {
+    final r = await rpc('admin_set_courier_password', {'p_courier_id': courierId, 'p_password': password});
+    return r == true;
   }
 
   static String arStatus(String s) {

@@ -51,6 +51,7 @@ class AOrder {
   final int total;
   final int items;
   String status;
+  String? courier;
   AOrder({
     required this.no,
     required this.customer,
@@ -59,16 +60,27 @@ class AOrder {
     required this.total,
     required this.items,
     required this.status,
+    this.courier,
   });
 }
 
 class ACourier {
+  final String id;
+  final String username;
   final String name;
   final String phone;
   final String vehicle;
   int orders;
   bool online;
-  ACourier({required this.name, required this.phone, required this.vehicle, this.orders = 0, this.online = true});
+  ACourier({
+    this.id = '',
+    this.username = '',
+    required this.name,
+    required this.phone,
+    required this.vehicle,
+    this.orders = 0,
+    this.online = true,
+  });
 }
 
 class AdminState extends ChangeNotifier {
@@ -160,6 +172,8 @@ class AdminState extends ChangeNotifier {
       couriers.clear();
       for (final c in couRows) {
         couriers.add(ACourier(
+          id: (c['id'] ?? '').toString(),
+          username: (c['username'] ?? '').toString(),
           name: (c['name'] ?? '').toString(),
           phone: (c['phone'] ?? '').toString(),
           vehicle: '',
@@ -181,6 +195,7 @@ class AdminState extends ChangeNotifier {
           total: ((o['total'] as num?) ?? 0).round(),
           items: count,
           status: _arFromDb((o['status'] ?? '').toString()),
+          courier: o['couriers'] is Map ? ((o['couriers'] as Map)['name'] ?? '').toString() : null,
         ));
       }
       live = true;
@@ -259,6 +274,23 @@ class AdminState extends ChangeNotifier {
   void nextStatus(AOrder o) {
     final i = kStatuses.indexOf(o.status);
     if (i >= 0 && i < kStatuses.length - 1) setStatus(o, kStatuses[i + 1]);
+  }
+
+  /// إسناد الطلب لمندوب: بيتسجل على السيرفر وبيتحول الطلب لـ«مع المندوب» في نفس الخطوة.
+  void assignCourier(AOrder o, ACourier c) {
+    o.courier = c.name;
+    o.status = 'مع المندوب';
+    if (live) remote.assignCourier(o.no, c.id);
+    notifyListeners();
+  }
+
+  List<AOrder> courierOrders(ACourier c) => orders.where((o) => o.courier == c.name).toList();
+
+  int courierOpen(ACourier c) => courierOrders(c).where((o) => o.status != 'تم التسليم').length;
+
+  Future<bool> setCourierPassword(ACourier c, String pass) async {
+    if (!live || c.id.isEmpty) return false;
+    return remote.setCourierPassword(c.id, pass);
   }
 
   void saveProduct(AProduct p, {bool isNew = false}) {
@@ -664,7 +696,8 @@ class _AdminHomeState extends State<AdminHome> {
       _panel(
         title: 'كل الطلبات',
         child: _tableWrap([
-          _headRow(['الطلب', 'العميل', 'الوقت', 'الإجمالي', 'الحالة', 'تحريك الحالة']),
+          _headRow(['الطلب', 'العميل', 'الوقت', 'الإجمالي', 'الحالة', 'المندوب', 'تحريك الحالة'],
+              flexes: const [12, 18, 12, 10, 14, 16, 18]),
           for (final o in admin.orders) _orderRow(o),
         ]),
       ),
@@ -678,19 +711,20 @@ class _AdminHomeState extends State<AdminHome> {
       padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
       decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
       child: Row(children: [
-        Expanded(flex: 14, child: Text('#${o.no}', style: ts(12.5, FontWeight.w800, C.ink))),
+        Expanded(flex: 12, child: Text('#${o.no}', style: ts(12.5, FontWeight.w800, C.ink))),
         Expanded(
-          flex: 20,
+          flex: 18,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(o.customer, style: ts(12.5, FontWeight.w700, C.ink)),
             Text('${o.items} أصناف · ${o.phone}', style: ts(10.5, FontWeight.w500, C.grey)),
           ]),
         ),
-        Expanded(flex: 14, child: Text(o.time, style: ts(11.5, FontWeight.w600, C.grey))),
-        Expanded(flex: 12, child: Text(money(o.total), style: ts(12.5, FontWeight.w800, C.ink))),
-        Expanded(flex: 16, child: Align(alignment: Alignment.centerRight, child: _chip(o.status))),
+        Expanded(flex: 12, child: Text(o.time, style: ts(11.5, FontWeight.w600, C.grey))),
+        Expanded(flex: 10, child: Text(money(o.total), style: ts(12.5, FontWeight.w800, C.ink))),
+        Expanded(flex: 14, child: Align(alignment: Alignment.centerRight, child: _chip(o.status))),
+        Expanded(flex: 16, child: Align(alignment: Alignment.centerRight, child: _courierPick(o))),
         Expanded(
-          flex: 24,
+          flex: 18,
           child: Row(children: [
             if (next != null)
               GestureDetector(
@@ -728,6 +762,49 @@ class _AdminHomeState extends State<AdminHome> {
           ]),
         ),
       ]),
+    );
+  }
+
+  Widget _courierPick(AOrder o) {
+    if (admin.couriers.isEmpty) {
+      return Text('مفيش مناديب', style: ts(10.5, FontWeight.w600, C.grey));
+    }
+    final has = (o.courier ?? '').isNotEmpty;
+    return PopupMenuButton<String>(
+      tooltip: 'إسناد الطلب لمندوب',
+      onSelected: (v) {
+        for (final c in admin.couriers) {
+          if (c.name == v) {
+            admin.assignCourier(o, c);
+            break;
+          }
+        }
+      },
+      itemBuilder: (context) => [
+        for (final c in admin.couriers)
+          PopupMenuItem(
+            value: c.name,
+            child: Row(children: [
+              Text(c.name, style: ts(12, FontWeight.w700, C.ink)),
+              const SizedBox(width: 8),
+              Text(c.phone, style: ts(10.5, FontWeight.w500, C.grey)),
+            ]),
+          ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+        decoration: BoxDecoration(
+          color: has ? const Color(0xFFF1EBFB) : C.bg,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: has ? const Color(0xFFD9C9F2) : C.line),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.two_wheeler_outlined, size: 13, color: Color(0xFF7A4DD1)),
+          const SizedBox(width: 5),
+          Text(has ? o.courier! : 'تعيين مندوب',
+              style: ts(10.5, FontWeight.w800, const Color(0xFF7A4DD1))),
+        ]),
+      ),
     );
   }
 
@@ -1020,6 +1097,7 @@ class _AdminHomeState extends State<AdminHome> {
   }
 
   Widget _courierCard(ACourier c) {
+    final assigned = admin.courierOrders(c);
     return Container(
       width: 268,
       padding: const EdgeInsets.all(14),
@@ -1063,7 +1141,72 @@ class _AdminHomeState extends State<AdminHome> {
           const Spacer(),
           Transform.scale(scale: 0.8, child: Switch(value: c.online, onChanged: (v) => admin.toggleCourier(c, v))),
         ]),
+        const Divider(height: 14, color: C.line),
+        Row(children: [
+          const Icon(Icons.person_outline, size: 14, color: C.grey),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Text('الدخول: ${c.username.isEmpty ? c.phone : c.username}',
+                style: ts(10, FontWeight.w600, C.grey)),
+          ),
+          GestureDetector(
+            onTap: () => _passwordDialog(c),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              decoration: BoxDecoration(color: C.blue.withOpacity(0.09), borderRadius: BorderRadius.circular(8)),
+              child: Text('كلمة السر', style: ts(10.5, FontWeight.w800, C.blue)),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 6),
+        Text(
+          assigned.isEmpty
+              ? 'مفيش طلبات مسندة'
+              : 'مسند له: ${assigned.map((o) => '#${o.no}').join(' · ')}',
+          style: ts(10, FontWeight.w600, assigned.isEmpty ? C.grey : C.ink, h: 1.5),
+        ),
       ]),
+    );
+  }
+
+  Future<void> _passwordDialog(ACourier c) async {
+    final pass = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('كلمة سر ${c.name}', style: ts(14, FontWeight.w800, C.ink)),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('اسم الدخول: ${c.username.isEmpty ? c.phone : c.username}',
+              style: ts(11.5, FontWeight.w600, C.grey)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: pass,
+            obscureText: true,
+            decoration: const InputDecoration(hintText: 'كلمة سر جديدة (٤ حروف على الأقل)'),
+          ),
+          const SizedBox(height: 8),
+          Text('المندوب بيدخل بيها من صفحة /#/courier', style: ts(10, FontWeight.w500, C.grey)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('إلغاء', style: ts(12, FontWeight.w700, C.grey))),
+          TextButton(
+            onPressed: () async {
+              final p = pass.text.trim();
+              if (p.length < 4) return;
+              final ok = await admin.setCourierPassword(c, p);
+              if (!mounted) return;
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(ok ? 'كلمة سر ${c.name} اتحدثت' : 'مش قدرت أحفظ كلمة السر - السيرفر مش متاح',
+                    style: ts(12, FontWeight.w700, Colors.white)),
+                behavior: SnackBarBehavior.floating,
+                backgroundColor: ok ? C.ink : C.red,
+              ));
+            },
+            child: Text('حفظ', style: ts(12, FontWeight.w800, C.blue)),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1138,16 +1281,17 @@ class _AdminHomeState extends State<AdminHome> {
     });
   }
 
-  Widget _headRow(List<String> cells) {
-    const flexes = [14, 20, 14, 12, 16, 24];
+  Widget _headRow(List<String> cells, {List<int>? flexes}) {
+    const defaultFlexes = [14, 20, 14, 12, 16, 24];
     final list = <Widget>[];
     for (int i = 0; i < cells.length; i++) {
-      final flex = i < flexes.length ? flexes[i] : 14;
-      if (cells.length == 6) {
-        list.add(Expanded(flex: flex, child: Text(cells[i], style: ts(11, FontWeight.w800, C.grey))));
+      final int flex;
+      if (flexes != null) {
+        flex = i < flexes.length ? flexes[i] : 14;
       } else {
-        list.add(Expanded(flex: i == 0 ? 10 : (i == 1 ? 26 : (i == 4 ? 14 : 18)), child: Text(cells[i], style: ts(11, FontWeight.w800, C.grey))));
+        flex = i < defaultFlexes.length ? defaultFlexes[i] : 14;
       }
+      list.add(Expanded(flex: flex, child: Text(cells[i], style: ts(11, FontWeight.w800, C.grey))));
     }
     return Padding(padding: const EdgeInsets.only(bottom: 6), child: Row(children: list));
   }
