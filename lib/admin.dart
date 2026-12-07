@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'data.dart';
+import 'image_pick.dart';
 import 'remote.dart';
 import 'store.dart';
 import 'widgets.dart';
@@ -965,7 +965,7 @@ class _AdminHomeState extends State<AdminHome> {
       padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
       decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
       child: Row(children: [
-        Expanded(flex: 12, child: Text('#${o.no}', style: ts(12.5, FontWeight.w800, C.ink))),
+        Expanded(flex: 12, child: Text('\u2066#${o.no}\u2069', style: ts(12.5, FontWeight.w800, C.ink))),
         Expanded(
           flex: 18,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1030,7 +1030,7 @@ class _AdminHomeState extends State<AdminHome> {
         builder: (ctx, _) => AlertDialog(
           backgroundColor: Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          title: Text('طلب #${o.no}', style: ts(16, FontWeight.w900, C.ink)),
+          title: Text('طلب \u2066#${o.no}\u2069', style: ts(16, FontWeight.w900, C.ink)),
           content: SizedBox(
             width: 380,
             child: SingleChildScrollView(
@@ -1284,12 +1284,16 @@ class _AdminHomeState extends State<AdminHome> {
                 Row(children: [
                   GestureDetector(
                     onTap: () async {
-                      final picked = await ImagePicker().pickImage(
-                          source: ImageSource.gallery, imageQuality: 80, maxWidth: 1200);
+                      PickedImage? picked;
+                      try {
+                        picked = await pickImageFile();
+                      } catch (e) {
+                        setLocal(() => uploadErr = 'مقدرتش أفتح الصور: $e');
+                        return;
+                      }
                       if (picked == null) return;
-                      final bytes = await picked.readAsBytes();
                       setLocal(() => uploading = true);
-                      final url = await remote.uploadProductImage(bytes, picked.name);
+                      final url = await remote.uploadProductImage(picked.bytes, picked.name);
                       if (!mounted) return;
                       setLocal(() => uploading = false);
                       if (url == null) {
@@ -2041,7 +2045,7 @@ class _AdminHomeState extends State<AdminHome> {
         Text(
           assigned.isEmpty
               ? 'مفيش طلبات مسندة'
-              : 'مسند له: ${assigned.map((o) => '#${o.no}').join(' · ')}',
+              : 'مسند له: ${assigned.map((o) => '\u2066#${o.no}\u2069').join(' · ')}',
           style: ts(10, FontWeight.w600, assigned.isEmpty ? C.grey : C.ink, h: 1.5),
         ),
       ]),

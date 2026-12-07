@@ -1491,7 +1491,7 @@ class SuccessScreen extends StatelessWidget {
             const SizedBox(height: 18),
             Text('تم استلام طلبك', style: ts(21, FontWeight.w900, C.ink)),
             const SizedBox(height: 6),
-            Text('طلب رقم #${order.no}', style: ts(14, FontWeight.w700, C.blue)),
+            Text('طلب رقم \u2066${order.no}\u2069', style: ts(14, FontWeight.w700, C.blue)),
             const SizedBox(height: 4),
             Text('هنتواصل معاك لتأكيد التوصيل', style: ts(12, FontWeight.w500, C.grey)),
             if (!order.savedToServer) ...[
@@ -1621,7 +1621,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             ]),
           ),
           const Spacer(),
-          Text('#${o.no}', style: ts(13, FontWeight.w900, C.ink)),
+          Text('\u2066#${o.no}\u2069', style: ts(13, FontWeight.w900, C.ink)),
         ]),
         const SizedBox(height: 4),
         Text(o.date, style: ts(11, FontWeight.w500, C.grey)),

@@ -463,7 +463,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                       Text(t.delivered ? 'شكراً ليك' : '${t.etaMinutes} دقيقة',
                           style: ts(24, FontWeight.w900, Colors.white)),
                       const SizedBox(height: 2),
-                      Text('طلب #${widget.order.no} · ${t.status}',
+                      Text('طلب \u2066#${widget.order.no}\u2069 · ${t.status}',
                           style: ts(10, FontWeight.w600, Colors.white70)),
                     ]),
                     const Spacer(),
