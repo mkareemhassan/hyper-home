@@ -463,8 +463,8 @@ class AdminLogin extends StatefulWidget {
 }
 
 class _AdminLoginState extends State<AdminLogin> {
-  final email = TextEditingController(text: 'admin@hyperhome.eg');
-  final pass = TextEditingController(text: '123456');
+  final email = TextEditingController();
+  final pass = TextEditingController();
   bool hide = true;
 
   @override

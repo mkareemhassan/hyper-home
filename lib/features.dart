@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'data.dart';
 import 'state.dart';
 import 'store.dart';
@@ -361,6 +362,42 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
     f = trackingApi.track(widget.order.no, widget.order.placedAt, widget.order.status == 'تم التوصيل');
   }
 
+  static String _telDigits(String s) => s.replaceAll(RegExp(r'[^0-9+]'), '');
+
+  /// رقم المندوب → رابط واتساب دولي (مصر 20).
+  static String _waUrl(String s) {
+    var d = s.replaceAll(RegExp(r'[^0-9]'), '');
+    if (d.startsWith('00')) d = d.substring(2);
+    if (d.startsWith('0')) d = '20${d.substring(1)}';
+    if (d.length == 10) d = '20$d';
+    return 'https://wa.me/$d';
+  }
+
+  Future<void> _openUrl(String url) async {
+    try {
+      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    } catch (_) {}
+  }
+
+  Widget _contactBtn(String label, IconData icon, Color color, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 42,
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.10),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color.withOpacity(0.25)),
+        ),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 6),
+          Text(label, style: ts(12, FontWeight.w800, color)),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -424,32 +461,39 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: C.line),
                   ),
-                  child: Row(children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(color: C.soft, shape: BoxShape.circle),
-                      child: const Icon(Icons.person, color: C.blue, size: 24),
-                    ),
-                    const SizedBox(width: 11),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(t.driver, style: ts(13, FontWeight.w800, C.ink)),
-                        const SizedBox(height: 2),
-                        Text('${t.vehicle} · مندوب هايبر هوم', style: ts(10, FontWeight.w500, C.grey)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(color: C.soft, shape: BoxShape.circle),
+                        child: const Icon(Icons.person, color: C.blue, size: 24),
+                      ),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(t.driver, style: ts(13, FontWeight.w800, C.ink)),
+                          const SizedBox(height: 2),
+                          Text(t.driverPhone.isEmpty ? t.vehicle : '${t.driverPhone} · ${t.vehicle}',
+                              style: ts(10, FontWeight.w500, C.grey), textDirection: TextDirection.rtl),
+                        ]),
+                      ),
+                    ]),
+                    if (t.driverPhone.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Row(children: [
+                        Expanded(
+                          child: _contactBtn('اتصال', Icons.call, C.blue,
+                              () => _openUrl('tel:${_telDigits(t.driverPhone)}')),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _contactBtn('واتساب', Icons.chat_bubble_outline, C.green,
+                              () => _openUrl(_waUrl(t.driverPhone))),
+                        ),
                       ]),
-                    ),
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(color: C.soft, borderRadius: BorderRadius.circular(12)),
-                      child: const Icon(Icons.call, color: C.blue, size: 19),
-                    ),
+                    ],
                   ]),
-                ),
-                const SizedBox(height: 12),
-                Text('بيانات المندوب والتتبع في النسخة التجريبية محاكاة. هتتبدل ببيانات حقيقية من السيرفر.',
-                    textAlign: TextAlign.center, style: ts(9, FontWeight.w500, C.grey)),
               ]);
             },
           ),

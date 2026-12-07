@@ -37,9 +37,32 @@ jobs:
 
           p = 'web/index.html'
           s = open(p, encoding='utf-8').read()
+          title = 'هايبر هوم | بقالة أونلاين وتوصيل بقالة في بني سويف'
+          desc = ('هايبر هوم بقالة أونلاين في بني سويف: خضار وفاكهة ولحوم ومنظفات '
+                  'وبقالة كاملة بأسعار السوق. اطلب من الموقع أو التطبيق، '
+                  'والتوصيل لحد باب البيت والدفع عند الاستلام.')
           s = s.replace('<html>', '<html lang="ar" dir="rtl">')
-          s = s.replace('<title>hyper_home</title>', '<title>هايبر هوم</title>')
+          s = s.replace('<title>hyper_home</title>', '<title>%s</title>' % title)
           s = s.replace('content="hyper_home"', 'content="هايبر هوم"')
+          s = s.replace('<meta name="description" content="A new Flutter project.">',
+                        '<meta name="description" content="%s">' % desc)
+          s = s.replace('<link rel="manifest" href="manifest.json">',
+                        '<link rel="manifest" href="manifest.json">\n'
+                        '  <link rel="canonical" href="https://hyperhome-eg.com/">')
+          og = '''  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="هايبر هوم">
+  <meta property="og:locale" content="ar_EG">
+  <meta property="og:url" content="https://hyperhome-eg.com/">
+  <meta property="og:title" content="%s">
+  <meta property="og:description" content="%s">
+  <meta property="og:image" content="https://hyperhome-eg.com/assets/assets/logo.png">
+  <meta property="og:image:alt" content="هايبر هوم">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="%s">
+  <meta name="twitter:description" content="%s">
+  <meta name="twitter:image" content="https://hyperhome-eg.com/assets/assets/logo.png">
+''' % (title, desc, title, desc)
+          s = s.replace('</head>', og + '</head>')
           open(p, 'w', encoding='utf-8').write(s)
 
           p = 'web/manifest.json'

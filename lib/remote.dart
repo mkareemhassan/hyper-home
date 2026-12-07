@@ -34,6 +34,7 @@ class Remote {
     final ok = await loadCatalog();
     if (ok) {
       ordersApi = RemoteOrdersApi(this);
+      trackingApi = RemoteTrackingApi(this);
     }
     return ok;
   }
@@ -383,6 +384,69 @@ class Remote {
     return r == true;
   }
 
+  /// بيانات التتبع الحقيقية للطلب: الحالة من السيرفر، المندوب المسند عليه
+  /// (باسمه ورقمه)، وتوقيتات المراحل من سجل الحالة.
+  Future<TrackingInfo?> trackInfo(int no) async {
+    try {
+      final res = await http
+          .get(
+              Uri.parse('$supaUrl/rest/v1/orders?select=status,created_at,couriers(name,phone),order_status_history(status,created_at)&order_number=eq.HH-$no'),
+              headers: _headers)
+          .timeout(_timeout);
+      if (res.statusCode != 200) return null;
+      final list = jsonDecode(utf8.decode(res.bodyBytes)) as List;
+      if (list.isEmpty) return null;
+      final m = list.first as Map<String, dynamic>;
+      final st = (m['status'] ?? '').toString();
+      final cou = m['couriers'] is Map ? (m['couriers'] as Map) : const <String, dynamic>{};
+      final driver = (cou['name'] ?? '').toString();
+      final phone = (cou['phone'] ?? '').toString();
+      final created = DateTime.tryParse((m['created_at'] ?? '').toString())?.toLocal();
+      final hist = <String, String>{};
+      final raw = m['order_status_history'];
+      if (raw is List) {
+        for (final h in raw) {
+          final hm = h as Map<String, dynamic>;
+          final hs = (hm['status'] ?? '').toString();
+          final ht = DateTime.tryParse((hm['created_at'] ?? '').toString())?.toLocal();
+          if (hs.isNotEmpty && ht != null) hist[hs] = _clock(ht);
+        }
+      }
+      final delivered = st == 'delivered';
+      var stage = 0;
+      if (st == 'confirmed' || st == 'preparing') stage = 1;
+      if (st == 'on_the_way') stage = 3;
+      if (delivered) stage = 4;
+      final mins = created == null ? 0 : DateTime.now().difference(created).inMinutes;
+      final eta = delivered ? 0 : (34 - mins).clamp(3, 34);
+      final steps = <TrackStep>[
+        TrackStep('تم استلام الطلب', 'طلبك وصلنا وبدأنا تجهيزه', true,
+            hist['pending'] ?? (created == null ? '' : _clock(created))),
+        TrackStep('جاري التحضير', 'بنجهز الأصناف من الفرع', stage >= 1,
+            hist['preparing'] ?? hist['confirmed'] ?? ''),
+        TrackStep('مع المندوب', 'المندوب استلم الطلب', stage >= 2, hist['on_the_way'] ?? ''),
+        TrackStep('في الطريق إليك', 'المندوب في الطريق لعنوانك', stage >= 3, hist['on_the_way'] ?? ''),
+        TrackStep('تم التوصيل', 'وصل طلبك بالهنا والشفا', delivered, hist['delivered'] ?? ''),
+      ];
+      return TrackingInfo(
+        etaMinutes: eta,
+        status: arStatus(st),
+        steps: steps,
+        driver: driver.isEmpty ? 'لسه ما اتحددش' : driver,
+        driverPhone: phone,
+        vehicle: 'مندوب هايبر هوم',
+        delivered: delivered,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String _clock(DateTime d) {
+    final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    return '$h:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'ص' : 'م'}';
+  }
+
   static String arStatus(String s) {
     switch (s) {
       case 'delivered':
@@ -390,13 +454,13 @@ class Remote {
       case 'cancelled':
         return 'ملغي';
       case 'on_the_way':
-        return 'قيد التوصيل';
+        return 'في الطريق';
       case 'preparing':
-        return 'قيد التوصيل';
+        return 'جاري التحضير';
       case 'confirmed':
-        return 'قيد التوصيل';
+        return 'جاري التحضير';
       default:
-        return 'قيد التوصيل';
+        return 'جديد';
     }
   }
 
@@ -426,6 +490,21 @@ class RemoteOrdersApi implements OrdersApi {
   Future<void> setStatus(int no, String status) async {
     await r.setStatus(no, status);
     await _local.setStatus(no, status);
+  }
+}
+
+/// نسخة السيرفر من التتبع: بتقرأ حالة الطلب والمندوب من قاعدة البيانات،
+/// وبتقع على المحاكاة المحلية لو الشبكة فشلت.
+class RemoteTrackingApi implements TrackingApi {
+  final Remote r;
+  final LocalTrackingApi _local = LocalTrackingApi();
+  RemoteTrackingApi(this.r);
+
+  @override
+  Future<TrackingInfo> track(int orderNo, DateTime placedAt, bool delivered) async {
+    final t = await r.trackInfo(orderNo);
+    if (t != null) return t;
+    return _local.track(orderNo, placedAt, delivered);
   }
 }
 
