@@ -409,14 +409,9 @@ class AdminState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// تصفير كلمة سر عميل من الداشبورد (العميل نسي كلمة السر).
-  /// بيرجع null لو نجح، أو نص الخطأ.
-  Future<String?> resetCustomerPassword(String phone, String newPassword) async {
-    final r = await remote.adminResetCustomerPassword(phone, newPassword);
-    if (r == null) return 'مقدرتش أوصل للسيرفر، جرب تاني';
-    if (r['ok'] != true) return (r['error'] ?? 'حصل خطأ').toString();
-    return null;
-  }
+  /// كود استرجاع لعميل نسي كلمة السر: بيتقاله في التليفون،
+  /// وهو اللي بيحط كلمة سر جديدة بنفسه. صاحب المتجر ما بيشوفهاش.
+  Future<Map<String, dynamic>?> issueResetCode(String phone) => remote.adminIssueResetCode(phone);
 
   void addCategory(String name, String img) {
     if (!live) return;
@@ -1322,7 +1317,7 @@ class _AdminHomeState extends State<AdminHome> {
           child: Align(
             alignment: Alignment.centerRight,
             child: GestureDetector(
-              onTap: () => _resetPasswordDialog(c),
+              onTap: () => _resetCodeDialog(c),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                 decoration: BoxDecoration(
@@ -1333,7 +1328,7 @@ class _AdminHomeState extends State<AdminHome> {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   const Icon(Icons.lock_reset_outlined, size: 14, color: C.blue),
                   const SizedBox(width: 5),
-                  Text('كلمة سر جديدة', style: ts(10.5, FontWeight.w800, C.blue)),
+                  Text('كود استرجاع', style: ts(10.5, FontWeight.w800, C.blue)),
                 ]),
               ),
             ),
@@ -1343,10 +1338,11 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
-  /// صاحب المتجر بيكتب كلمة سر جديدة للعميل اللي نسيها، ويقولها له في التليفون.
-  Future<void> _resetPasswordDialog(ACustomer c) async {
-    final pass = TextEditingController();
+  /// صاحب المتجر بيطلع كود للعميل اللي نسي كلمة السر ويقوله له في التليفون.
+  /// الكود مرة واحدة، وبينتهي بعد نص ساعة، والعميل هو اللي بيحط كلمة السر.
+  Future<void> _resetCodeDialog(ACustomer c) async {
     String? err;
+    Map<String, dynamic>? issued;
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -1356,15 +1352,32 @@ class _AdminHomeState extends State<AdminHome> {
             width: 440,
             padding: const EdgeInsets.all(20),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('كلمة سر جديدة', style: ts(16, FontWeight.w900, C.ink)),
+              Text('كود استرجاع كلمة السر', style: ts(16, FontWeight.w900, C.ink)),
               const SizedBox(height: 6),
               Text('للعميل ${c.name.isEmpty ? c.phone : c.name} — ${c.phone}',
                   style: ts(11.5, FontWeight.w600, C.grey)),
               const SizedBox(height: 14),
-              _formField('كلمة السر الجديدة (6 حروف على الأقل)', pass),
-              const SizedBox(height: 6),
-              Text('قولها للعميل في التليفون. الجلسات المفتوحة بتتقفل وهيسجل دخول من جديد.',
-                  style: ts(10.5, FontWeight.w600, C.grey)),
+              if (issued == null)
+                Text('اضغط الزرار وهنطلع كود من ٦ أرقام. قوله للعميل في التليفون، وهو بيحط كلمة سر جديدة بنفسه.',
+                    style: ts(11.5, FontWeight.w600, C.ink)),
+              if (issued != null) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEAF1FF),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFC9DBFF)),
+                  ),
+                  child: Center(
+                    child: Text('${issued!['code']}',
+                        style: ts(30, FontWeight.w900, C.blue)),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text('الكود صالح ${issued!['expires_in_minutes'] ?? 30} دقيقة، وبيشتغل مرة واحدة بس. '
+                    'قول الرقم ده للعميل في التليفون، ولو خلص وقته اطلب كود جديد.',
+                    style: ts(11, FontWeight.w600, C.grey)),
+              ],
               if (err != null) ...[
                 const SizedBox(height: 8),
                 Text(err!, style: ts(11, FontWeight.w700, C.red)),
@@ -1374,24 +1387,28 @@ class _AdminHomeState extends State<AdminHome> {
                 Expanded(
                   child: GestureDetector(
                     onTap: () async {
-                      final p = pass.text.trim();
-                      if (p.length < 6) {
-                        setLocal(() => err = 'كلمة السر 6 حروف على الأقل');
+                      final r = await admin.issueResetCode(c.phone);
+                      if (!mounted) return;
+                      if (r == null) {
+                        setLocal(() => err = 'مقدرتش أوصل للسيرفر، جرب تاني');
                         return;
                       }
-                      Navigator.of(ctx).pop();
-                      final e = await admin.resetCustomerPassword(c.phone, p);
-                      if (!mounted) return;
-                      setState(() {});
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                        content: Text(e ?? 'تم تغيير كلمة سر ${c.phone}', style: ts(12, FontWeight.w700, Colors.white)),
-                        backgroundColor: e == null ? const Color(0xFF1FA463) : C.red,
-                      ));
+                      if (r['ok'] != true) {
+                        setLocal(() => err = (r['error'] ?? 'حصل خطأ').toString());
+                        return;
+                      }
+                      setLocal(() {
+                        issued = r;
+                        err = null;
+                      });
                     },
                     child: Container(
                       height: 44,
                       decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(11)),
-                      child: Center(child: Text('حفظ كلمة السر', style: ts(13, FontWeight.w800, Colors.white))),
+                      child: Center(
+                        child: Text(issued == null ? 'اطلع كود' : 'كود جديد',
+                            style: ts(13, FontWeight.w800, Colors.white)),
+                      ),
                     ),
                   ),
                 ),
@@ -1402,7 +1419,7 @@ class _AdminHomeState extends State<AdminHome> {
                     height: 44,
                     padding: const EdgeInsets.symmetric(horizontal: 18),
                     decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(11), border: Border.all(color: C.line)),
-                    child: Center(child: Text('إلغاء', style: ts(13, FontWeight.w700, C.grey))),
+                    child: Center(child: Text('تم', style: ts(13, FontWeight.w700, C.grey))),
                   ),
                 ),
               ]),

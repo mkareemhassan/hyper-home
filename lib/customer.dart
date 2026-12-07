@@ -109,6 +109,20 @@ class CustomerApi {
     return _rpc('customer_me', {'p_token': token});
   }
 
+  /// استرجاع كلمة السر بكود من المتجر: الرقم + الكود + كلمة سر جديدة.
+  /// الكود بيشتغل مرة واحدة وبينتهي بعد نص ساعة.
+  Future<Map<String, dynamic>> resetWithCode({
+    required String phone,
+    required String code,
+    required String newPassword,
+  }) {
+    return _rpc('customer_reset_with_code', {
+      'p_phone': phone,
+      'p_code': code,
+      'p_new': newPassword,
+    });
+  }
+
   Future<Map<String, dynamic>> changePassword(String oldPass, String newPass) async {
     if ((token ?? '').isEmpty) return {'ok': false, 'error': 'ادخل تاني'};
     return _rpc('customer_change_password', {

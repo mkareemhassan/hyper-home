@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'customer.dart';
 import 'data.dart';
 import 'state.dart';
 import 'courier.dart';
@@ -1976,6 +1977,103 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Text('مفيش حساب؟ اعمل حساب جديد', style: ts(12, FontWeight.w800, C.blue)),
               ),
             ),
+            const SizedBox(height: 10),
+            Center(
+              child: GestureDetector(
+                onTap: () => go(context, const ResetPasswordScreen()),
+                child: Text('نسيت كلمة السر؟', style: ts(12, FontWeight.w700, C.grey)),
+              ),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+
+/// استرجاع كلمة السر بكود من المتجر: الرقم + الكود + كلمة سر جديدة.
+class ResetPasswordScreen extends StatefulWidget {
+  const ResetPasswordScreen({super.key});
+  @override
+  State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
+}
+
+class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
+  final phoneC = TextEditingController();
+  final codeC = TextEditingController();
+  final passC = TextEditingController();
+  bool busy = false;
+  String? err;
+  String? done;
+
+  @override
+  void dispose() {
+    phoneC.dispose();
+    codeC.dispose();
+    passC.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final p = phoneC.text.trim();
+    final c = codeC.text.trim();
+    final w = passC.text;
+    if (p.length < 8) {
+      setState(() => err = 'اكتب رقم موبايل صحيح');
+      return;
+    }
+    if (c.length < 4) {
+      setState(() => err = 'اكتب الكود اللي المتجر قالك عليه');
+      return;
+    }
+    if (w.length < 6) {
+      setState(() => err = 'كلمة السر 6 حروف أو أرقام على الأقل');
+      return;
+    }
+    setState(() {
+      busy = true;
+      err = null;
+      done = null;
+    });
+    final r = await customerApi.resetWithCode(phone: p, code: c, newPassword: w);
+    if (!mounted) return;
+    setState(() => busy = false);
+    if (r['ok'] == true) {
+      setState(() => done = 'تم تغيير كلمة السر. ارجع وادخل بكلمة السر الجديدة.');
+    } else {
+      setState(() => err = (r['error'] ?? 'مقدرتش أغيّر كلمة السر').toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Column(children: [
+        const TopBar('نسيت كلمة السر'),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.all(16), children: [
+            const SizedBox(height: 30),
+            Text('كلم المتجر وهو هيطلعلك كود', textAlign: TextAlign.center, style: ts(19, FontWeight.w900, C.ink)),
+            const SizedBox(height: 4),
+            Text('الكود بيشتغل مرة واحدة وبينتهي بعد نص ساعة',
+                textAlign: TextAlign.center, style: ts(11, FontWeight.w500, C.grey)),
+            const SizedBox(height: 20),
+            Field(hint: 'رقم الموبايل', controller: phoneC, type: TextInputType.phone),
+            const SizedBox(height: 10),
+            Field(hint: 'الكود (6 أرقام)', controller: codeC, type: TextInputType.number),
+            const SizedBox(height: 10),
+            Field(hint: 'كلمة السر الجديدة', controller: passC, obscure: true),
+            if (err != null) ...[
+              const SizedBox(height: 8),
+              Text(err!, style: ts(11, FontWeight.w700, C.red)),
+            ],
+            if (done != null) ...[
+              const SizedBox(height: 8),
+              Text(done!, style: ts(11, FontWeight.w700, const Color(0xFF1E9E5A))),
+            ],
+            const SizedBox(height: 16),
+            PrimaryBtn(busy ? 'لحظة...' : 'تغيير كلمة السر', icon: Icons.lock_reset, onTap: busy ? null : _submit),
           ]),
         ),
       ]),

@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
 
+import 'customer.dart';
 import 'data.dart';
 import 'state.dart';
 import 'store.dart';
@@ -139,8 +141,12 @@ class Remote {
           'quantity': l.qty,
         });
       }
+      // مفتاح عشوائي للطلب: بيخلّي الحساب يقدر يربط الطلب بيه بس،
+      // فمفيش حد يقدر ياخد طلب غيره بمجرد ما يعرف رقمه.
+      final claimKey = _newClaimKey();
       final body = {
         'order_number': orderNumber,
+        'claim_key': claimKey,
         'customer_name': (customerName == null || customerName.isEmpty) ? 'عميل هايبر هوم' : customerName,
         'customer_phone': (phone == null || phone.isEmpty) ? '01000000000' : phone,
         'address': (address == null || address.isEmpty) ? 'بني سويف' : address,
@@ -171,6 +177,16 @@ class Remote {
       }
       final row = (jsonDecode(utf8.decode(res.bodyBytes)) as List).first as Map<String, dynamic>;
       final id = (row['id'] ?? '').toString();
+
+      // لو العميل داخل بحسابه، الطلب بيتبع حسابه. الزائر ما بيربطش طلبه بأي حساب.
+      final tok = customerApi.token;
+      if ((tok ?? '').isNotEmpty) {
+        await rpc('customer_claim_order', {
+          'p_token': tok,
+          'p_order_number': orderNumber,
+          'p_claim_key': claimKey,
+        });
+      }
 
       // الأصناف وحالة الطلب
       try {
@@ -343,10 +359,17 @@ class Remote {
     return null;
   }
 
-  /// صاحب المتجر بيصفّر كلمة سر عميل نسيها.
-  Future<Map<String, dynamic>?> adminResetCustomerPassword(String phone, String newPassword) async {
-    final r = await rpc('admin_reset_customer_password', {'p_phone': phone, 'p_new': newPassword});
+  /// صاحب المتجر بيطلع كود استرجاع للعميل اللي نسي كلمة السر.
+  /// الكود مرة واحدة وبينتهي بعد نص ساعة، وصاحب المتجر ما بيعرفش كلمة السر النهائية.
+  Future<Map<String, dynamic>?> adminIssueResetCode(String phone) async {
+    final r = await rpc('admin_issue_reset_code', {'p_phone': phone});
     return r is Map ? r.cast<String, dynamic>() : null;
+  }
+
+  static String _newClaimKey() {
+    final rnd = Random.secure();
+    final bytes = List<int>.generate(16, (_) => rnd.nextInt(256));
+    return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
   }
 
   Future<dynamic> rpc(String fn, Map<String, dynamic> args) async {
