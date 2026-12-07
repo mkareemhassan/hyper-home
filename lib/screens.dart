@@ -1091,7 +1091,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         setState(() => step++);
                       } else {
                         app.address = addr.text;
-                        final o = app.placeOrder();
+                        final o = await app.placeOrder();
                         Navigator.of(context).pushReplacement(
                           MaterialPageRoute(builder: (_) => SuccessScreen(order: o)),
                         );
@@ -1357,6 +1357,15 @@ class SuccessScreen extends StatelessWidget {
             Text('طلب رقم #${order.no}', style: ts(14, FontWeight.w700, C.blue)),
             const SizedBox(height: 4),
             Text('هنتواصل معاك لتأكيد التوصيل', style: ts(12, FontWeight.w500, C.grey)),
+            if (!order.savedToServer) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(color: C.soft, borderRadius: BorderRadius.circular(10)),
+                child: Text('الطلب متسجل على جهازك بس، النت قطع قبل ما يوصل للسيرفر',
+                    textAlign: TextAlign.center, style: ts(11, FontWeight.w600, C.grey)),
+              ),
+            ],
             const SizedBox(height: 24),
             PrimaryBtn('متابعة الطلب', onTap: () {
               Navigator.of(context).pushReplacement(

@@ -17,6 +17,8 @@ class Order {
   final int total;
   final String phone;
   String status;
+  /// هل الطلب اتسجل في السيرفر فعلاً؟ (لو لأ، الشاشة بتقول للعميل)
+  bool savedToServer = false;
   final List<CartLine> lines;
   final DateTime placedAt;
   Order({
@@ -170,7 +172,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Order placeOrder() {
+  Future<Order> placeOrder() async {
     final list = lines.map((l) => CartLine(l.p, l.qty)).toList();
     final o = Order(
       no: lastNo++,
@@ -190,8 +192,10 @@ class AppState extends ChangeNotifier {
     discount = 0;
     coupon = '';
     notifyListeners();
-    // الطلب بيتبعت للسيرفر الحقيقي؛ لو فشل يفضل محلي زي الأول
-    unawaited(remote.pushOrder(o, customerName: name, phone: phone, address: address));
+    // الطلب بيتبعت للسيرفر الحقيقي؛ لو فشل بنقول للعميل بدل ما نكدب عليه
+    final saved = await remote.pushOrder(o, customerName: name, phone: phone, address: address);
+    o.savedToServer = saved != null;
+    notifyListeners();
     return o;
   }
 
