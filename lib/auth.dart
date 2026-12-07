@@ -7,19 +7,34 @@ class Account {
   final String phone;
   final int points;
   final String since;
+  /// العنوان اللي بيتحفظ بعد أول طلب، عشان الطلب اللي بعده ميلوش تاني.
+  final String address;
 
-  const Account({required this.name, required this.phone, this.points = 0, this.since = ''});
+  const Account({
+    required this.name,
+    required this.phone,
+    this.points = 0,
+    this.since = '',
+    this.address = '',
+  });
 
-  Account copyWith({String? name, int? points}) =>
-      Account(name: name ?? this.name, phone: phone, points: points ?? this.points, since: since);
+  Account copyWith({String? name, int? points, String? address}) => Account(
+        name: name ?? this.name,
+        phone: phone,
+        points: points ?? this.points,
+        since: since,
+        address: address ?? this.address,
+      );
 
-  Map<String, dynamic> toJson() => {'name': name, 'phone': phone, 'points': points, 'since': since};
+  Map<String, dynamic> toJson() =>
+      {'name': name, 'phone': phone, 'points': points, 'since': since, 'address': address};
 
   factory Account.fromJson(Map<String, dynamic> j) => Account(
         name: (j['name'] ?? '') as String,
         phone: (j['phone'] ?? '') as String,
         points: (j['points'] as num?)?.toInt() ?? 0,
         since: (j['since'] ?? '') as String,
+        address: (j['address'] ?? '') as String,
       );
 }
 

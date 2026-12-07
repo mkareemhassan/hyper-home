@@ -1074,6 +1074,35 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       builder: (context, _) => Scaffold(
         body: Column(children: [
           const TopBar('إتمام الطلب'),
+          if (!app.loggedIn)
+            Expanded(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.lock_outline, size: 44, color: C.blue),
+                    const SizedBox(height: 14),
+                    Text('لازم تسجل دخول عشان تكمل الطلب',
+                        textAlign: TextAlign.center, style: ts(15, FontWeight.w900, C.ink)),
+                    const SizedBox(height: 6),
+                    Text('التصفح والسلة مفتوحين لأي حد. الحساب مطلوب بس وقت الطلب.',
+                        textAlign: TextAlign.center, style: ts(11.5, FontWeight.w500, C.grey, h: 1.6)),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      child: PrimaryBtn('تسجيل الدخول', icon: Icons.login,
+                          onTap: () => go(context, const LoginScreen())),
+                    ),
+                    const SizedBox(height: 10),
+                    GestureDetector(
+                      onTap: () => go(context, const SignupScreen()),
+                      child: Text('مفيش حساب؟ اعمل حساب جديد', style: ts(12, FontWeight.w800, C.blue)),
+                    ),
+                  ]),
+                ),
+              ),
+            )
+          else ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: Row(children: [
@@ -1121,6 +1150,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   child: PrimaryBtn(
                     step == 2 ? 'تأكيد الطلب' : 'متابعة',
                     onTap: () async {
+                      if (step == 0) {
+                        final nm = nameC.text.trim();
+                        final ph = phoneC.text.trim();
+                        if (nm.isEmpty || ph.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            content: Text('اكتب الاسم ورقم الموبايل قبل ما تكمل',
+                                style: ts(12, FontWeight.w700, Colors.white)),
+                            behavior: SnackBarBehavior.floating,
+                            backgroundColor: C.ink,
+                          ));
+                          return;
+                        }
+                      }
                       if (step == 0 && app.location == null) {
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                           content: Text('حدد موقعك على الخريطة الأول',
@@ -1134,7 +1176,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         setState(() => step++);
                       } else {
                         app.address = addr.text;
-                        final o = await app.placeOrder();
+                        final o = await app.placeOrder(
+                          customerName: nameC.text.trim(),
+                          customerPhone: phoneC.text.trim(),
+                        );
                         Navigator.of(context).pushReplacement(
                           MaterialPageRoute(builder: (_) => SuccessScreen(order: o)),
                         );
@@ -1145,6 +1190,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ]),
             ),
           ),
+          ],
         ]),
       ),
     );
@@ -1204,10 +1250,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget _addressStep() {
     return Column(children: [
       _card('عنوان التوصيل', Column(children: [
-        Field(hint: 'الاسم', controller: nameC),
-        const SizedBox(height: 10),
-        Field(hint: 'رقم الموبايل', controller: phoneC, type: TextInputType.phone),
-        const SizedBox(height: 10),
+        Row(children: [
+          const Icon(Icons.person_outline, size: 18, color: C.blue),
+          const SizedBox(width: 8),
+          Text(app.name ?? '', style: ts(13, FontWeight.w800, C.ink)),
+          const Spacer(),
+          const Icon(Icons.call_outlined, size: 16, color: C.blue),
+          const SizedBox(width: 6),
+          Text(app.phone ?? '', style: ts(12.5, FontWeight.w700, C.ink)),
+        ]),
+        const SizedBox(height: 12),
         Field(hint: 'العنوان بالتفصيل', controller: addr),
         const SizedBox(height: 12),
         Row(children: [

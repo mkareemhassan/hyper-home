@@ -172,7 +172,9 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<Order> placeOrder() async {
+  /// الاسم والرقم بيجوا من شاشة إتمام الطلب نفسها. لو مش موجودين بنرفض الطلب
+  /// في الشاشة قبل ما نبعته — مفيش داعي نسجل أرقام وهمية زي 01000000000.
+  Future<Order> placeOrder({String? customerName, String? customerPhone}) async {
     final list = lines.map((l) => CartLine(l.p, l.qty)).toList();
     final o = Order(
       no: lastNo++,
@@ -180,12 +182,17 @@ class AppState extends ChangeNotifier {
       total: total,
       status: 'قيد التوصيل',
       lines: list,
-      phone: account?.phone ?? '',
+      phone: (customerPhone ?? phone ?? account?.phone ?? ''),
     );
     orders.insert(0, o);
     final earned = (total / 10).floor();
     if (account != null) {
-      account = account!.copyWith(points: account!.points + earned);
+      // الاسم بس لو الحساب لسه من غير اسم. عنوان التوصيل بيتحدد كل طلب لوحده،
+      // ومش بيتكتب على حساب العميل.
+      account = account!.copyWith(
+        points: account!.points + earned,
+        name: account!.name.isEmpty ? (customerName ?? '') : null,
+      );
       authApi.save(account!);
     }
     cart.clear();
@@ -193,7 +200,10 @@ class AppState extends ChangeNotifier {
     coupon = '';
     notifyListeners();
     // الطلب بيتبعت للسيرفر الحقيقي؛ لو فشل بنقول للعميل بدل ما نكدب عليه
-    final saved = await remote.pushOrder(o, customerName: name, phone: phone, address: address);
+    final saved = await remote.pushOrder(o,
+        customerName: customerName ?? name,
+        phone: customerPhone ?? phone,
+        address: address);
     o.savedToServer = saved != null;
     notifyListeners();
     return o;

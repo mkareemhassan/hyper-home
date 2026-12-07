@@ -198,6 +198,11 @@ class AdminState extends ChangeNotifier {
           courier: o['couriers'] is Map ? ((o['couriers'] as Map)['name'] ?? '').toString() : null,
         ));
       }
+      // عدد طلبات كل مندوب النهاردة بيتحسب من الطلبات نفسها،
+      // مش رقم ثابت — قبل كده كان دايمًا ٠.
+      for (final c in couriers) {
+        c.orders = orders.where((o) => o.courier == c.name && _isToday(o)).length;
+      }
       live = true;
       syncError = null;
     } catch (e) {
@@ -336,6 +341,10 @@ class AdminState extends ChangeNotifier {
 
   void toggleCourier(ACourier c, bool v) {
     c.online = v;
+    // التبديل كان بيلون الشاشة بس. دلوقتي بيتحفظ على السيرفر فعلًا.
+    if (live && c.id.isNotEmpty) {
+      remote.saveCourierRow(id: c.id, row: {'status': v ? 'available' : 'off'});
+    }
     notifyListeners();
   }
 }
@@ -707,7 +716,10 @@ class _AdminHomeState extends State<AdminHome> {
   Widget _orderRow(AOrder o) {
     final idx = kStatuses.indexOf(o.status);
     final next = idx >= 0 && idx < kStatuses.length - 1 ? kStatuses[idx + 1] : null;
-    return Container(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _orderSheet(o),
+      child: Container(
       padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
       decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
       child: Row(children: [
@@ -762,6 +774,86 @@ class _AdminHomeState extends State<AdminHome> {
           ]),
         ),
       ]),
+    );
+  }
+
+  /// تفاصيل الطلب + إسناد المندوب من شاشة واحدة.
+  /// الجدول العريض مش بيتقرأ على الموبايل، فالضغط على أي طلب بيفتح الكارت ده.
+  Future<void> _orderSheet(AOrder o) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AnimatedBuilder(
+        animation: admin,
+        builder: (ctx, _) => AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Text('طلب #${o.no}', style: ts(16, FontWeight.w900, C.ink)),
+          content: SizedBox(
+            width: 380,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${o.customer} · ${o.phone}', style: ts(12.5, FontWeight.w600, C.grey)),
+                const SizedBox(height: 4),
+                Text('${o.items} أصناف · ${money(o.total)} · ${o.time}', style: ts(12, FontWeight.w600, C.grey)),
+                const SizedBox(height: 14),
+                Text('المندوب', style: ts(12.5, FontWeight.w800, C.ink)),
+                const SizedBox(height: 8),
+                if (admin.couriers.isEmpty)
+                  Text('مفيش مناديب مسجلين', style: ts(11.5, FontWeight.w600, C.grey))
+                else
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final c in admin.couriers)
+                      GestureDetector(
+                        onTap: () {
+                          admin.assignCourier(o, c);
+                          Navigator.of(ctx).pop();
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: o.courier == c.name ? const Color(0xFFF1EBFB) : C.bg,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: o.courier == c.name ? const Color(0xFFD9C9F2) : C.line),
+                          ),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(c.name, style: ts(12, FontWeight.w800, C.ink)),
+                            Text(c.phone, style: ts(10, FontWeight.w500, C.grey)),
+                          ]),
+                        ),
+                      ),
+                  ]),
+                const SizedBox(height: 16),
+                Text('الحالة', style: ts(12.5, FontWeight.w800, C.ink)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final s in kStatuses)
+                    GestureDetector(
+                      onTap: () {
+                        admin.setStatus(o, s);
+                        Navigator.of(ctx).pop();
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: o.status == s ? C.blue : C.bg,
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: o.status == s ? C.blue : C.line),
+                        ),
+                        child: Text(s, style: ts(11, FontWeight.w700, o.status == s ? Colors.white : C.ink)),
+                      ),
+                    ),
+                ]),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text('تم', style: ts(13, FontWeight.w800, C.blue)),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
