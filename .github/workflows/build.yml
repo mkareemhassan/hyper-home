@@ -50,18 +50,18 @@ jobs:
                         '<link rel="manifest" href="manifest.json">\n'
                         '  <link rel="canonical" href="https://hyperhome-eg.com/">')
           og = '''  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="هايبر هوم">
-  <meta property="og:locale" content="ar_EG">
-  <meta property="og:url" content="https://hyperhome-eg.com/">
-  <meta property="og:title" content="%s">
-  <meta property="og:description" content="%s">
-  <meta property="og:image" content="https://hyperhome-eg.com/assets/assets/logo.png">
-  <meta property="og:image:alt" content="هايبر هوم">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="%s">
-  <meta name="twitter:description" content="%s">
-  <meta name="twitter:image" content="https://hyperhome-eg.com/assets/assets/logo.png">
-''' % (title, desc, title, desc)
+            <meta property="og:site_name" content="هايبر هوم">
+            <meta property="og:locale" content="ar_EG">
+            <meta property="og:url" content="https://hyperhome-eg.com/">
+            <meta property="og:title" content="%s">
+            <meta property="og:description" content="%s">
+            <meta property="og:image" content="https://hyperhome-eg.com/assets/assets/logo.png">
+            <meta property="og:image:alt" content="هايبر هوم">
+            <meta name="twitter:card" content="summary_large_image">
+            <meta name="twitter:title" content="%s">
+            <meta name="twitter:description" content="%s">
+            <meta name="twitter:image" content="https://hyperhome-eg.com/assets/assets/logo.png">
+          ''' % (title, desc, title, desc)
           s = s.replace('</head>', og + '</head>')
           open(p, 'w', encoding='utf-8').write(s)
 
