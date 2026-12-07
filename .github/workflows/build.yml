@@ -83,6 +83,8 @@ jobs:
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter build apk --release --split-per-abi
       - run: flutter build web --release --base-href "/"
+      - name: Copy share image into web build
+        run: cp seo/share.jpg build/web/share.jpg
 
       - uses: actions/upload-artifact@v4
         with:
