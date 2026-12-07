@@ -18,9 +18,83 @@ const String supaKey = 'sb_publishable_Tf_lEmduv2xcwQByAA0d1Q_czc6qcsN';
 
 const Duration _timeout = Duration(seconds: 8);
 
-/// توكن جلسة المشرف (Supabase Auth). بيتحط بعد تسجيل دخول لوحة التحكم،
-/// وكل كتابة من اللوحة بتبقى بيه — القاعدة بترفض أي كتابة من غيره.
+/// جلسة المشرف (Supabase Auth): توكن الدخول + توكن التجديد.
+/// كل كتابة من لوحة التحكم بتبقى بتوكن الدخول، والقاعدة بترفض أي كتابة من غيره.
+/// بنجدد الجلسة قبل ما تنتهي بتوكن التجديد، فصاحب المتجر مش محتاج يسجل دخول كل ساعة.
+/// لو التجديد نفسه فشل، بنقول له "انتهت الجلسة" بدل ما الكتابة تفشل في صمت.
 String? adminAccessToken;
+String? adminRefreshToken;
+DateTime? adminExpiresAt;
+
+/// اتحط true لما التجديد يفشل، عشان الشاشة تطلب دخول تاني.
+bool adminSessionExpired = false;
+
+Future<void> _saveAdminSession(Map<String, dynamic> m) async {
+  adminAccessToken = (m['access_token'] ?? '').toString();
+  adminRefreshToken = (m['refresh_token'] ?? '').toString();
+  final secs = (m['expires_in'] as num?)?.toInt() ?? 3600;
+  adminExpiresAt = DateTime.now().add(Duration(seconds: secs));
+  adminSessionExpired = false;
+  try {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('admin_access', adminAccessToken ?? '');
+    await p.setString('admin_refresh', adminRefreshToken ?? '');
+    await p.setString('admin_exp', adminExpiresAt!.toIso8601String());
+  } catch (_) {}
+}
+
+Future<void> _clearAdminSession() async {
+  adminAccessToken = null;
+  adminRefreshToken = null;
+  adminExpiresAt = null;
+  adminSessionExpired = true;
+  try {
+    final p = await SharedPreferences.getInstance();
+    await p.remove('admin_access');
+    await p.remove('admin_refresh');
+    await p.remove('admin_exp');
+  } catch (_) {}
+}
+
+/// استرجاع الجلسة المحفوظة بعد إعادة تحميل الصفحة.
+Future<void> restoreAdminSession() async {
+  try {
+    final p = await SharedPreferences.getInstance();
+    adminAccessToken = p.getString('admin_access');
+    adminRefreshToken = p.getString('admin_refresh');
+    adminExpiresAt = DateTime.tryParse(p.getString('admin_exp') ?? '');
+  } catch (_) {}
+}
+
+/// بتتأكد إن فيه جلسة صالحة، وبتجددها لو قربت تنتهي. بترجع false لو محتاج دخول.
+Future<bool> ensureAdminSession() async {
+  if (adminAccessToken == null && adminRefreshToken == null) await restoreAdminSession();
+  if (adminAccessToken != null && adminExpiresAt != null &&
+      DateTime.now().isBefore(adminExpiresAt!.subtract(const Duration(minutes: 2)))) {
+    return true;
+  }
+  final rt = adminRefreshToken;
+  if (rt == null || rt.isEmpty) {
+    if (adminAccessToken == null) return false;
+    await _clearAdminSession();
+    return false;
+  }
+  try {
+    final r = await http
+        .post(Uri.parse('$supaUrl/auth/v1/token?grant_type=refresh_token'),
+            headers: {'apikey': supaKey, 'Content-Type': 'application/json'},
+            body: jsonEncode({'refresh_token': rt}))
+        .timeout(_timeout);
+    if (r.statusCode != 200) {
+      await _clearAdminSession();
+      return false;
+    }
+    await _saveAdminSession(jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>);
+    return true;
+  } catch (_) {
+    return adminAccessToken != null;
+  }
+}
 
 Map<String, String> get _headers => {
       'apikey': supaKey,
@@ -238,6 +312,11 @@ class Remote {
 
   Future<bool> _write(String path, {String method = 'POST', Object? body, String prefer = 'return=minimal'}) async {
     try {
+      // كل كتابة من لوحة التحكم لازم تكون بجلسة مشرف صالحة
+      if (!await ensureAdminSession()) {
+        lastError = 'session_expired';
+        return false;
+      }
       final uri = Uri.parse('$supaUrl/rest/v1/$path');
       final h = {..._headers, 'Prefer': prefer};
       http.Response res;
@@ -281,13 +360,11 @@ class Remote {
               body: jsonEncode({'email': email, 'password': password}))
           .timeout(_timeout);
       if (r.statusCode != 200) {
-        adminAccessToken = null;
+        await _clearAdminSession();
         return false;
       }
-      final m = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
-      final t = (m['access_token'] ?? '').toString();
-      adminAccessToken = t.isEmpty ? null : t;
-      return adminAccessToken != null;
+      await _saveAdminSession(jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>);
+      return adminAccessToken != null && adminAccessToken!.isNotEmpty;
     } catch (_) {
       return false;
     }
@@ -427,6 +504,9 @@ class Remote {
 
   Future<dynamic> rpc(String fn, Map<String, dynamic> args) async {
     try {
+      if (fn.startsWith('admin_') && !await ensureAdminSession()) {
+        return {'ok': false, 'error': 'session_expired'};
+      }
       final res = await http
           .post(Uri.parse('$supaUrl/rest/v1/rpc/$fn'), headers: _headers, body: jsonEncode(args))
           .timeout(_timeout);

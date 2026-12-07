@@ -337,6 +337,7 @@ class AdminState extends ChangeNotifier {
     }
     logged = true;
     loginError = null;
+    adminSessionExpired = false;
     notifyListeners();
   }
 
