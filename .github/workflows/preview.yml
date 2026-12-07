@@ -1,0 +1,27 @@
+name: Preview build
+
+on:
+  push:
+    branches: [accounts]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Create web scaffold
+        run: |
+          flutter create --org com.hyperhome --project-name hyper_home --platforms web scaffold_tmp
+          cp -r scaffold_tmp/web ./web
+          rm -rf scaffold_tmp
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter build web --release --base-href "/hyper-home-preview/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-preview
+          path: build/web

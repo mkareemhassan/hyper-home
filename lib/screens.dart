@@ -1527,11 +1527,28 @@ class _OrdersScreenState extends State<OrdersScreen> {
   static const tabs = ['الكل', 'قيد التوصيل', 'تم التوصيل'];
 
   @override
+  void initState() {
+    super.initState();
+    // سجل الطلبات من السيرفر: عشان «طلباتي» تفضل موجودة بعد إعادة تحميل الصفحة.
+    if (app.loggedIn) app.loadServerOrders();
+  }
+
+  /// طلبات السيرفر الأول، وبعدها أي طلب اتعمل على الجهاز ولسه مجاش في السيرفر.
+  List<Order> _merged() {
+    if (!app.loggedIn) return app.orders;
+    final seen = app.serverOrders.map((o) => o.no).toSet();
+    return [
+      ...app.serverOrders,
+      ...app.orders.where((o) => !seen.contains(o.no)),
+    ];
+  }
+
+  @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: app,
       builder: (context, _) {
-        var list = app.orders;
+        var list = _merged();
         if (tab == 1) list = list.where((o) => o.status != 'تم التوصيل').toList();
         if (tab == 2) list = list.where((o) => o.status == 'تم التوصيل').toList();
         return Scaffold(
@@ -1784,7 +1801,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 if (!app.loggedIn) _loginCard(),
                 const SizedBox(height: 6),
-                _row(Icons.receipt_long_outlined, 'طلباتي', '${app.orders.length} طلب'),
+                _row(Icons.receipt_long_outlined, 'طلباتي',
+                    '${app.loggedIn && app.serverOrders.isNotEmpty ? app.serverOrders.length : app.orders.length} طلب',
+                    onTap: () => go(context, const OrdersScreen())),
                 _row(Icons.stars_outlined, 'نقاطي', '${app.points} نقطة',
                     onTap: () => go(context, const CouponsScreen())),
                 _row(Icons.local_offer_outlined, 'الكوبونات والعروض', '${coupons.length} كوبون',
@@ -1793,7 +1812,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onTap: () => go(context, const WeeklyScreen())),
                 _row(Icons.delivery_dining, 'دخول المندوبين', 'لو انت مندوب',
                     onTap: () => go(context, const CourierPage())),
-                _row(Icons.location_on_outlined, 'عناوين التوصيل', 'بني سويف'),
+                _row(Icons.location_on_outlined, 'عناوين التوصيل',
+                    app.addresses.isEmpty ? 'بني سويف' : '${app.addresses.length} عنوان',
+                    onTap: () => go(context, const AddressesScreen())),
                 _row(Icons.credit_card_outlined, 'طرق الدفع', 'الدفع عند الاستلام'),
                 _row(Icons.notifications_none, 'الإشعارات', '3 جديدة'),
                 _row(Icons.headset_mic_outlined, 'الدعم والمساعدة', ''),
@@ -1890,32 +1911,39 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final phoneC = TextEditingController();
+  final passC = TextEditingController();
   bool busy = false;
   String? err;
 
   @override
   void dispose() {
     phoneC.dispose();
+    passC.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
     final p = phoneC.text.trim();
+    final w = passC.text;
     if (p.length < 8) {
       setState(() => err = 'اكتب رقم موبايل صحيح');
+      return;
+    }
+    if (w.length < 6) {
+      setState(() => err = 'اكتب كلمة السر (6 حروف أو أرقام على الأقل)');
       return;
     }
     setState(() {
       busy = true;
       err = null;
     });
-    final ok = await app.signIn(p);
+    final problem = await app.signInServer(p, w);
     if (!mounted) return;
     setState(() => busy = false);
-    if (ok) {
+    if (problem == null) {
       Navigator.of(context).pop();
     } else {
-      setState(() => err = 'مفيش حساب بالرقم ده. اعمل حساب جديد.');
+      setState(() => err = problem);
     }
   }
 
@@ -1930,9 +1958,11 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 18),
             Text('أهلاً بيك تاني', textAlign: TextAlign.center, style: ts(19, FontWeight.w900, C.ink)),
             const SizedBox(height: 4),
-            Text('اكتب رقم الموبايل اللي سجلت بيه', textAlign: TextAlign.center, style: ts(11, FontWeight.w500, C.grey)),
+            Text('اكتب رقم الموبايل وكلمة السر بتوعك', textAlign: TextAlign.center, style: ts(11, FontWeight.w500, C.grey)),
             const SizedBox(height: 20),
             Field(hint: 'رقم الموبايل', controller: phoneC, type: TextInputType.phone),
+            const SizedBox(height: 10),
+            Field(hint: 'كلمة السر', controller: passC, obscure: true),
             if (err != null) ...[
               const SizedBox(height: 8),
               Text(err!, style: ts(11, FontWeight.w700, C.red)),
@@ -1962,6 +1992,7 @@ class SignupScreen extends StatefulWidget {
 class _SignupScreenState extends State<SignupScreen> {
   final nameC = TextEditingController();
   final phoneC = TextEditingController();
+  final passC = TextEditingController();
   bool busy = false;
   String? err;
 
@@ -1969,12 +2000,14 @@ class _SignupScreenState extends State<SignupScreen> {
   void dispose() {
     nameC.dispose();
     phoneC.dispose();
+    passC.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
     final n = nameC.text.trim();
     final p = phoneC.text.trim();
+    final w = passC.text;
     if (n.length < 3) {
       setState(() => err = 'اكتب اسمك');
       return;
@@ -1983,14 +2016,22 @@ class _SignupScreenState extends State<SignupScreen> {
       setState(() => err = 'اكتب رقم موبايل صحيح');
       return;
     }
+    if (w.length < 6) {
+      setState(() => err = 'كلمة السر لازم 6 حروف أو أرقام على الأقل');
+      return;
+    }
     setState(() {
       busy = true;
       err = null;
     });
-    await app.signUp(n, p);
+    final problem = await app.signUpServer(n, p, w);
     if (!mounted) return;
     setState(() => busy = false);
-    Navigator.of(context).pop();
+    if (problem == null) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() => err = problem);
+    }
   }
 
   @override
@@ -2009,7 +2050,7 @@ class _SignupScreenState extends State<SignupScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('حساب جديد في هايبر هوم', style: ts(16, FontWeight.w900, Colors.white)),
                 const SizedBox(height: 6),
-                Text('الاسم ورقم الموبايل بس. تقدر تكمل الطلب من غير حساب كمان.',
+                Text('الاسم ورقم الموبايل وكلمة سر. تقدر تكمل الطلب من غير حساب كمان.',
                     style: ts(11, FontWeight.w600, Colors.white70, h: 1.6)),
               ]),
             ),
@@ -2021,6 +2062,10 @@ class _SignupScreenState extends State<SignupScreen> {
             Text('رقم الموبايل', style: ts(12, FontWeight.w800, C.ink)),
             const SizedBox(height: 6),
             Field(hint: '01xxxxxxxxx', controller: phoneC, type: TextInputType.phone),
+            const SizedBox(height: 14),
+            Text('كلمة السر', style: ts(12, FontWeight.w800, C.ink)),
+            const SizedBox(height: 6),
+            Field(hint: '6 حروف أو أرقام على الأقل', controller: passC, obscure: true),
             if (err != null) ...[
               const SizedBox(height: 8),
               Text(err!, style: ts(11, FontWeight.w700, C.red)),
@@ -2031,6 +2076,145 @@ class _SignupScreenState extends State<SignupScreen> {
             Text('بالضغط على إنشاء الحساب انت موافق على شروط الاستخدام.',
                 textAlign: TextAlign.center, style: ts(9, FontWeight.w500, C.grey)),
           ]),
+        ),
+      ]),
+    );
+  }
+}
+
+
+// ============================ عناوين التوصيل ============================
+class AddressesScreen extends StatefulWidget {
+  const AddressesScreen({super.key});
+  @override
+  State<AddressesScreen> createState() => _AddressesScreenState();
+}
+
+class _AddressesScreenState extends State<AddressesScreen> {
+  bool busy = false;
+
+  Future<void> _add() async {
+    final c = TextEditingController();
+    final l = TextEditingController(text: 'المنزل');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('عنوان جديد', style: ts(15, FontWeight.w900, C.ink)),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Field(hint: 'العنوان بالتفصيل', controller: c),
+          const SizedBox(height: 10),
+          Field(hint: 'الاسم (المنزل / الشغل)', controller: l),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('إلغاء', style: ts(12, FontWeight.w700, C.grey))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('حفظ', style: ts(12, FontWeight.w800, C.blue))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    if (c.text.trim().length < 4) return;
+    setState(() => busy = true);
+    await app.addAddress(c.text.trim(), label: l.text.trim().isEmpty ? 'المنزل' : l.text.trim());
+    if (!mounted) return;
+    setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Column(children: [
+        const TopBar('عناوين التوصيل'),
+        Expanded(
+          child: AnimatedBuilder(
+            animation: app,
+            builder: (context, _) {
+              if (!app.loggedIn) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Text('ادخل بحسابك عشان نحفظ عناوينك',
+                          textAlign: TextAlign.center, style: ts(14, FontWeight.w700, C.ink)),
+                      const SizedBox(height: 12),
+                      PrimaryBtn('تسجيل الدخول', icon: Icons.login,
+                          onTap: () => go(context, const LoginScreen())),
+                    ]),
+                  ),
+                );
+              }
+              return ListView(padding: const EdgeInsets.all(16), children: [
+                if (app.addresses.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: Text('مفيش عناوين محفوظة لسه. ضيف عنوانك الأول.',
+                        textAlign: TextAlign.center, style: ts(12, FontWeight.w600, C.grey)),
+                  ),
+                ...app.addresses.map((a) => Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: a.isDefault ? C.blue : C.line),
+                      ),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(color: C.soft, borderRadius: BorderRadius.circular(10)),
+                            child: Icon(a.isDefault ? Icons.home : Icons.location_on_outlined,
+                                size: 17, color: C.blue),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(a.label, style: ts(13, FontWeight.w800, C.ink)),
+                              const SizedBox(height: 2),
+                              Text(a.address, style: ts(11, FontWeight.w500, C.grey, h: 1.5)),
+                            ]),
+                          ),
+                          if (a.isDefault)
+                            Text('افتراضي', style: ts(10, FontWeight.w800, C.blue)),
+                        ]),
+                        const SizedBox(height: 10),
+                        Row(children: [
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () => app.setDefaultAddress(a.id),
+                              child: Container(
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: C.soft,
+                                  borderRadius: BorderRadius.circular(11),
+                                ),
+                                child: Center(child: Text('خليه الافتراضي', style: ts(11, FontWeight.w800, C.blue))),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () => app.deleteAddress(a.id),
+                              child: Container(
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFECEC),
+                                  borderRadius: BorderRadius.circular(11),
+                                ),
+                                child: Center(child: Text('حذف', style: ts(11, FontWeight.w800, C.red))),
+                              ),
+                            ),
+                          ),
+                        ]),
+                      ]),
+                    )),
+                const SizedBox(height: 6),
+                PrimaryBtn(busy ? 'لحظة...' : 'إضافة عنوان', icon: Icons.add_location_alt_outlined,
+                    onTap: busy ? null : _add),
+              ]);
+            },
+          ),
         ),
       ]),
     );
