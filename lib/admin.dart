@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'data.dart';
 import 'remote.dart';
 import 'store.dart';
@@ -1165,6 +1166,8 @@ class _AdminHomeState extends State<AdminHome> {
     final img = TextEditingController(text: p?.img ?? 'assets/products/tomato.jpg');
     var cat = p?.cat ?? presetCat ?? (admin.categories.isEmpty ? 'خضار وفاكهة' : admin.categories.first.name);
     var stock = p?.stock ?? true;
+    var uploading = false;
+    String? uploadErr;
 
     await showDialog<void>(
       context: context,
@@ -1210,6 +1213,45 @@ class _AdminHomeState extends State<AdminHome> {
                 ),
                 const SizedBox(height: 12),
                 _formField('رابط الصورة (أو مسار أصل)', img),
+                const SizedBox(height: 8),
+                Row(children: [
+                  GestureDetector(
+                    onTap: () async {
+                      final picked = await ImagePicker().pickImage(
+                          source: ImageSource.gallery, imageQuality: 80, maxWidth: 1200);
+                      if (picked == null) return;
+                      final bytes = await picked.readAsBytes();
+                      setLocal(() => uploading = true);
+                      final url = await remote.uploadProductImage(bytes, picked.name);
+                      if (!mounted) return;
+                      setLocal(() => uploading = false);
+                      if (url == null) {
+                        setLocal(() => uploadErr = 'مقدرتش أرفع الصورة، جرب تاني');
+                        return;
+                      }
+                      img.text = url;
+                      setLocal(() => uploadErr = null);
+                    },
+                    child: Container(
+                      height: 38,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEAF1FF),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFC9DBFF)),
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.upload_file_outlined, size: 16, color: C.blue),
+                        const SizedBox(width: 6),
+                        Text(uploading ? 'بيرفع...' : 'ارفع صورة من الجهاز',
+                            style: ts(11.5, FontWeight.w800, C.blue)),
+                      ]),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  if (uploadErr != null)
+                    Expanded(child: Text(uploadErr!, style: ts(10.5, FontWeight.w700, C.red))),
+                ]),
                 const SizedBox(height: 12),
                 Row(children: [
                   PImg(img.text, width: 54, height: 54, radius: BorderRadius.circular(10)),

@@ -359,6 +359,32 @@ class Remote {
     return null;
   }
 
+  /// رفع صورة منتج على مخزن الصور ويرجّع الرابط العام اللي التطبيق بيعرضه.
+  Future<String?> uploadProductImage(List<int> bytes, String filename) async {
+    try {
+      final clean = filename.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      final path = 'p-${DateTime.now().millisecondsSinceEpoch}-$clean';
+      final res = await http
+          .post(Uri.parse('$supaUrl/storage/v1/object/products/$path'),
+              headers: {
+                'apikey': supaKey,
+                'Authorization': 'Bearer $supaKey',
+                'Content-Type': 'application/octet-stream',
+                'x-upsert': 'true',
+              },
+              body: bytes)
+          .timeout(const Duration(seconds: 30));
+      if (res.statusCode >= 300) {
+        lastError = 'upload ${res.statusCode} ${utf8.decode(res.bodyBytes)}';
+        return null;
+      }
+      return '$supaUrl/storage/v1/object/public/products/$path';
+    } catch (e) {
+      lastError = e.toString();
+      return null;
+    }
+  }
+
   /// صاحب المتجر بيطلع كود استرجاع للعميل اللي نسي كلمة السر.
   /// الكود مرة واحدة وبينتهي بعد نص ساعة، وصاحب المتجر ما بيعرفش كلمة السر النهائية.
   Future<Map<String, dynamic>?> adminIssueResetCode(String phone) async {
