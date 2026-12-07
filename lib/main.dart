@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'admin.dart';
 import 'courier.dart';
 import 'splash.dart';
 import 'data.dart';
@@ -12,7 +13,9 @@ Future<void> main() async {
   final frag = Uri.base.fragment.toLowerCase();
   final q = Uri.base.queryParameters;
   final isCourier = frag.contains('courier') || q['app'] == 'courier';
-  runApp(isCourier ? const CourierApp() : const HyperHomeApp());
+  // لوحة التحكم على نفس الموقع: /#/admin
+  final isAdmin = frag.contains('admin') || q['app'] == 'admin';
+  runApp(isAdmin ? const AdminApp() : (isCourier ? const CourierApp() : const HyperHomeApp()));
 }
 
 class HyperHomeApp extends StatelessWidget {

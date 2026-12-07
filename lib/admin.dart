@@ -1,0 +1,1024 @@
+import 'package:flutter/material.dart';
+import 'data.dart';
+import 'store.dart';
+import 'widgets.dart';
+
+/// لوحة تحكم هايبر هوم — صفحة مستقلة على نفس الموقع: /#/admin
+/// نسخة تجريبية: كل البيانات وهمية في الذاكرة، مفيش سيرفر ولا حفظ.
+
+const kStatuses = <String>['جديد', 'جاري التحضير', 'مع المندوب', 'في الطريق', 'تم التسليم'];
+
+Color statusColor(String s) {
+  switch (s) {
+    case 'جديد':
+      return C.blue2;
+    case 'جاري التحضير':
+      return const Color(0xFFB8791A);
+    case 'مع المندوب':
+      return const Color(0xFF7A4DD1);
+    case 'في الطريق':
+      return const Color(0xFF0E9E8F);
+    default:
+      return const Color(0xFF1E9E5A);
+  }
+}
+
+class AProduct {
+  String id;
+  String name;
+  String cat;
+  String img;
+  String unit;
+  int price;
+  bool stock;
+  AProduct({
+    required this.id,
+    required this.name,
+    required this.cat,
+    required this.img,
+    required this.unit,
+    required this.price,
+    this.stock = true,
+  });
+}
+
+class AOrder {
+  final int no;
+  final String customer;
+  final String phone;
+  final String time;
+  final int total;
+  final int items;
+  String status;
+  AOrder({
+    required this.no,
+    required this.customer,
+    required this.phone,
+    required this.time,
+    required this.total,
+    required this.items,
+    required this.status,
+  });
+}
+
+class ACourier {
+  final String name;
+  final String phone;
+  final String vehicle;
+  int orders;
+  bool online;
+  ACourier({required this.name, required this.phone, required this.vehicle, this.orders = 0, this.online = true});
+}
+
+class AdminState extends ChangeNotifier {
+  bool logged = false;
+  String? loginError;
+
+  final List<AProduct> items = [];
+  final List<Cat> categories = [];
+  final List<AOrder> orders = [];
+  final List<ACourier> couriers = [];
+
+  AdminState() {
+    for (final p in products) {
+      items.add(AProduct(id: p.id, name: p.name, cat: p.cat, img: p.img, unit: p.unit, price: p.price, stock: p.stock));
+    }
+    categories.addAll(cats);
+    orders.addAll([
+      AOrder(no: 10259, customer: 'كريم حسن', phone: '01206824928', time: 'اليوم 9:04 ص', total: 35, items: 1, status: 'جديد'),
+      AOrder(no: 10258, customer: 'منى سعيد', phone: '01001234567', time: 'اليوم 8:40 ص', total: 140, items: 4, status: 'جاري التحضير'),
+      AOrder(no: 10257, customer: 'أحمد فتحي', phone: '01112223334', time: 'اليوم 8:12 ص', total: 96, items: 3, status: 'مع المندوب'),
+      AOrder(no: 10256, customer: 'سارة إبراهيم', phone: '01223334445', time: 'اليوم 7:55 ص', total: 210, items: 6, status: 'في الطريق'),
+      AOrder(no: 10255, customer: 'يوسف عادل', phone: '01098887766', time: 'أمس 9:30 م', total: 78, items: 2, status: 'تم التسليم'),
+      AOrder(no: 10254, customer: 'هالة محمود', phone: '01115556677', time: 'أمس 8:10 م', total: 320, items: 5, status: 'تم التسليم'),
+    ]);
+    couriers.addAll([
+      ACourier(name: 'محمد عبد الله', phone: '0100 000 0000', vehicle: 'موتوسيكل - ٣٤٥٦', orders: 3),
+      ACourier(name: 'مصطفى كامل', phone: '0111 222 3344', vehicle: 'موتوسيكل - ١٢٩٠', orders: 1),
+      ACourier(name: 'حسن علي', phone: '0122 555 6677', vehicle: 'سيارة - ٧٧٨١', orders: 0, online: false),
+      ACourier(name: 'إسلام رجب', phone: '0106 777 8899', vehicle: 'موتوسيكل - ٥٥٤٣', orders: 2),
+    ]);
+  }
+
+  void login(String email, String pass) {
+    if (email.trim().contains('@') && pass.trim().length >= 4) {
+      logged = true;
+      loginError = null;
+    } else {
+      loginError = 'اكتب إيميل صحيح وكلمة مرور ٤ حروف على الأقل';
+    }
+    notifyListeners();
+  }
+
+  void logout() {
+    logged = false;
+    notifyListeners();
+  }
+
+  int get openOrders => orders.where((o) => o.status != 'تم التسليم').length;
+
+  bool _isToday(AOrder o) => o.time.startsWith('اليوم');
+
+  int get todayOrders => orders.where(_isToday).length;
+
+  int get todayRevenue => orders.where(_isToday).fold(0, (a, o) => a + o.total);
+
+  void setStatus(AOrder o, String s) {
+    o.status = s;
+    ordersApi.setStatus(o.no, s);
+    notifyListeners();
+  }
+
+  void nextStatus(AOrder o) {
+    final i = kStatuses.indexOf(o.status);
+    if (i >= 0 && i < kStatuses.length - 1) setStatus(o, kStatuses[i + 1]);
+  }
+
+  void saveProduct(AProduct p, {bool isNew = false}) {
+    if (isNew) {
+      items.insert(0, p);
+    }
+    notifyListeners();
+  }
+
+  void deleteProduct(AProduct p) {
+    items.remove(p);
+    notifyListeners();
+  }
+
+  void addCategory(String name, String img) {
+    categories.add(Cat(name, img));
+    notifyListeners();
+  }
+
+  void deleteCategory(Cat c) {
+    categories.remove(c);
+    notifyListeners();
+  }
+
+  int countOf(String cat) => items.where((p) => p.cat == cat).length;
+
+  void toggleCourier(ACourier c, bool v) {
+    c.online = v;
+    notifyListeners();
+  }
+}
+
+final admin = AdminState();
+
+class AdminApp extends StatelessWidget {
+  const AdminApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'لوحة تحكم هايبر هوم',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        fontFamily: 'Cairo',
+        scaffoldBackgroundColor: C.bg,
+        colorScheme: ColorScheme.fromSeed(seedColor: C.blue),
+        splashFactory: InkRipple.splashFactory,
+      ),
+      builder: (context, child) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: child ?? const SizedBox.shrink(),
+      ),
+      home: const AdminGate(),
+    );
+  }
+}
+
+class AdminGate extends StatelessWidget {
+  const AdminGate({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: admin,
+      builder: (context, _) => admin.logged ? const AdminHome() : const AdminLogin(),
+    );
+  }
+}
+
+// ============================== تسجيل دخول الإدارة ==============================
+
+class AdminLogin extends StatefulWidget {
+  const AdminLogin({super.key});
+  @override
+  State<AdminLogin> createState() => _AdminLoginState();
+}
+
+class _AdminLoginState extends State<AdminLogin> {
+  final email = TextEditingController(text: 'admin@hyperhome.eg');
+  final pass = TextEditingController(text: '123456');
+  bool hide = true;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [C.navy, C.blue]),
+        ),
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Container(
+              width: 420,
+              padding: const EdgeInsets.all(26),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(child: PImg(Img.logo, height: 62)),
+                  const SizedBox(height: 14),
+                  Text('لوحة تحكم هايبر هوم', textAlign: TextAlign.center, style: ts(19, FontWeight.w900, C.ink)),
+                  const SizedBox(height: 4),
+                  Text('دخول فريق المتجر', textAlign: TextAlign.center, style: ts(12, FontWeight.w600, C.grey)),
+                  const SizedBox(height: 22),
+                  _label('الإيميل'),
+                  _input(email, 'admin@hyperhome.eg', false),
+                  const SizedBox(height: 14),
+                  _label('كلمة المرور'),
+                  _input(pass, '••••••', hide),
+                  if (admin.loginError != null) ...[
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      const Icon(Icons.error_outline, size: 15, color: C.red),
+                      const SizedBox(width: 5),
+                      Expanded(child: Text(admin.loginError!, style: ts(11, FontWeight.w700, C.red))),
+                    ]),
+                  ],
+                  const SizedBox(height: 18),
+                  GestureDetector(
+                    onTap: () => admin.login(email.text, pass.text),
+                    child: Container(
+                      height: 48,
+                      decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(12)),
+                      child: Center(child: Text('دخول', style: ts(14, FontWeight.w800, Colors.white))),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: C.soft, borderRadius: BorderRadius.circular(10)),
+                    child: Text('نسخة تجريبية — الدخول بأي إيميل وكلمة مرور. البيانات وهمية ومش محفوظة على سيرفر.',
+                        style: ts(10.5, FontWeight.w600, C.blue)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _label(String t) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Text(t, style: ts(12, FontWeight.w700, C.ink)),
+      );
+
+  Widget _input(TextEditingController c, String hint, bool obscured) => Container(
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: C.bg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: C.line),
+        ),
+        child: Row(children: [
+          Expanded(
+            child: TextField(
+              controller: c,
+              obscureText: obscured,
+              style: ts(13, FontWeight.w600, C.ink),
+              decoration: InputDecoration(
+                hintText: hint,
+                hintStyle: ts(13, FontWeight.w500, C.grey),
+                border: InputBorder.none,
+                isDense: true,
+              ),
+            ),
+          ),
+          if (obscured)
+            GestureDetector(
+              onTap: () => setState(() => hide = !hide),
+              child: Icon(hide ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18, color: C.grey),
+            ),
+        ]),
+      );
+}
+
+// ============================== هيكل اللوحة ==============================
+
+class AdminHome extends StatefulWidget {
+  const AdminHome({super.key});
+  @override
+  State<AdminHome> createState() => _AdminHomeState();
+}
+
+class _AdminHomeState extends State<AdminHome> {
+  int section = 0;
+  static const names = ['الطلبات', 'المنتجات', 'الأقسام', 'المناديب'];
+  static const icons = [Icons.receipt_long_outlined, Icons.inventory_2_outlined, Icons.category_outlined, Icons.delivery_dining_outlined];
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: admin,
+      builder: (context, _) {
+        return Scaffold(
+          body: SafeArea(
+            child: LayoutBuilder(builder: (context, c) {
+              final wide = c.maxWidth >= 900;
+              if (wide) {
+                return Row(children: [
+                  _side(),
+                  Expanded(child: SingleChildScrollView(padding: const EdgeInsets.all(22), child: _page())),
+                ]);
+              }
+              return Column(children: [
+                _mobileTop(),
+                Expanded(child: SingleChildScrollView(padding: const EdgeInsets.all(14), child: _page())),
+              ]);
+            }),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _page() {
+    switch (section) {
+      case 1:
+        return _productsPage();
+      case 2:
+        return _catsPage();
+      case 3:
+        return _couriersPage();
+      default:
+        return _ordersPage();
+    }
+  }
+
+  Widget _side() {
+    return Container(
+      width: 246,
+      decoration: const BoxDecoration(color: C.navy),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
+          child: Row(children: [
+            Container(
+              width: 42,
+              height: 42,
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+              child: PImg(Img.logo, fit: BoxFit.contain),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('هايبر هوم', style: ts(15, FontWeight.w900, Colors.white)),
+                Text('لوحة التحكم', style: ts(11, FontWeight.w600, Colors.white70)),
+              ]),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 6),
+        for (int i = 0; i < names.length; i++) _navItem(i),
+        const Spacer(),
+        Container(
+          margin: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: Colors.white.withOpacity(0.08), borderRadius: BorderRadius.circular(12)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Icon(Icons.info_outline, size: 15, color: C.yellow),
+              const SizedBox(width: 6),
+              Text('نسخة تجريبية', style: ts(12, FontWeight.w800, C.yellow)),
+            ]),
+            const SizedBox(height: 4),
+            Text('البيانات وهمية ومش متصلة بسيرفر.', style: ts(10.5, FontWeight.w500, Colors.white70)),
+          ]),
+        ),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: admin.logout,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 18),
+            child: Row(children: [
+              const Icon(Icons.logout, size: 17, color: Colors.white70),
+              const SizedBox(width: 8),
+              Text('خروج', style: ts(12, FontWeight.w700, Colors.white70)),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _navItem(int i) {
+    final on = section == i;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() => section = i),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        decoration: BoxDecoration(
+          color: on ? C.blue : Colors.transparent,
+          borderRadius: BorderRadius.circular(11),
+        ),
+        child: Row(children: [
+          Icon(icons[i], size: 18, color: on ? Colors.white : Colors.white70),
+          const SizedBox(width: 9),
+          Text(names[i], style: ts(13, FontWeight.w700, on ? Colors.white : Colors.white70)),
+          const Spacer(),
+          if (i == 0)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+              decoration: BoxDecoration(color: on ? Colors.white : C.yellow, borderRadius: BorderRadius.circular(8)),
+              child: Text('${admin.openOrders}', style: ts(10, FontWeight.w800, on ? C.blue : C.ink)),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _mobileTop() {
+    return Container(
+      color: C.navy,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      child: Column(children: [
+        Row(children: [
+          Container(
+            width: 34,
+            height: 34,
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+            child: PImg(Img.logo, fit: BoxFit.contain),
+          ),
+          const SizedBox(width: 9),
+          Text('لوحة تحكم هايبر هوم', style: ts(14, FontWeight.w900, Colors.white)),
+          const Spacer(),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: admin.logout,
+            child: const Icon(Icons.logout, size: 18, color: Colors.white70),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 34,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: names.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, i) {
+              final on = section == i;
+              return GestureDetector(
+                onTap: () => setState(() => section = i),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: on ? C.blue : Colors.white.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Center(child: Text(names[i], style: ts(12, FontWeight.w700, Colors.white))),
+                ),
+              );
+            },
+          ),
+        ),
+      ]),
+    );
+  }
+
+  // ---------------------------------- الطلبات ----------------------------------
+
+  Widget _ordersPage() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _pageHead('الطلبات', 'تابع الطلبات وحرّكها من جديد لحد التسليم'),
+      const SizedBox(height: 16),
+      Wrap(spacing: 12, runSpacing: 12, children: [
+        _stat('طلبات النهاردة', '${admin.todayOrders}', C.blue, Icons.receipt_long_outlined),
+        _stat('إيراد النهاردة', money(admin.todayRevenue), const Color(0xFF1E9E5A), Icons.payments_outlined),
+        _stat('طلبات لسه شغالة', '${admin.openOrders}', const Color(0xFFB8791A), Icons.local_shipping_outlined),
+      ]),
+      const SizedBox(height: 16),
+      _panel(
+        title: 'كل الطلبات',
+        child: _tableWrap([
+          _headRow(['الطلب', 'العميل', 'الوقت', 'الإجمالي', 'الحالة', 'تحريك الحالة']),
+          for (final o in admin.orders) _orderRow(o),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _orderRow(AOrder o) {
+    final idx = kStatuses.indexOf(o.status);
+    final next = idx >= 0 && idx < kStatuses.length - 1 ? kStatuses[idx + 1] : null;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+      decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
+      child: Row(children: [
+        Expanded(flex: 14, child: Text('#${o.no}', style: ts(12.5, FontWeight.w800, C.ink))),
+        Expanded(
+          flex: 20,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(o.customer, style: ts(12.5, FontWeight.w700, C.ink)),
+            Text('${o.items} أصناف · ${o.phone}', style: ts(10.5, FontWeight.w500, C.grey)),
+          ]),
+        ),
+        Expanded(flex: 14, child: Text(o.time, style: ts(11.5, FontWeight.w600, C.grey))),
+        Expanded(flex: 12, child: Text(money(o.total), style: ts(12.5, FontWeight.w800, C.ink))),
+        Expanded(flex: 16, child: Align(alignment: Alignment.centerRight, child: _chip(o.status))),
+        Expanded(
+          flex: 24,
+          child: Row(children: [
+            if (next != null)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => admin.nextStatus(o),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(9)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.arrow_back, size: 13, color: Colors.white),
+                    const SizedBox(width: 5),
+                    Text(next, style: ts(11, FontWeight.w800, Colors.white)),
+                  ]),
+                ),
+              )
+            else
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(color: C.soft, borderRadius: BorderRadius.circular(9)),
+                child: Text('مكتمل', style: ts(11, FontWeight.w800, C.blue)),
+              ),
+            const SizedBox(width: 6),
+            PopupMenuButton<String>(
+              tooltip: 'تغيير الحالة',
+              onSelected: (v) => admin.setStatus(o, v),
+              itemBuilder: (context) => [
+                for (final s in kStatuses) PopupMenuItem(value: s, child: Text(s, style: ts(12, FontWeight.w600, C.ink))),
+              ],
+              child: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(9), border: Border.all(color: C.line)),
+                child: const Icon(Icons.expand_more, size: 16, color: C.grey),
+              ),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  // ---------------------------------- المنتجات ----------------------------------
+
+  Widget _productsPage() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _pageHead('المنتجات', '${admin.items.length} منتج · ضيف، عدّل، امسح', action: 'منتج جديد', onAction: () => _productDialog()),
+      const SizedBox(height: 16),
+      _panel(
+        title: 'قائمة المنتجات',
+        child: _tableWrap([
+          _headRow(['الصورة', 'المنتج', 'القسم', 'السعر', 'المخزون', 'إجراءات']),
+          for (final p in admin.items) _productRow(p),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _productRow(AProduct p) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
+      decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
+      child: Row(children: [
+        Expanded(
+          flex: 10,
+          child: Align(alignment: Alignment.centerRight, child: PImg(p.img, width: 42, height: 42, radius: BorderRadius.circular(10))),
+        ),
+        Expanded(
+          flex: 26,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(p.name, style: ts(12.5, FontWeight.w800, C.ink)),
+            Text('${p.unit} · ${p.id}', style: ts(10.5, FontWeight.w500, C.grey)),
+          ]),
+        ),
+        Expanded(flex: 18, child: Text(p.cat, style: ts(11.5, FontWeight.w600, C.grey))),
+        Expanded(flex: 12, child: Text(money(p.price), style: ts(12.5, FontWeight.w800, C.ink))),
+        Expanded(
+          flex: 14,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Transform.scale(scale: 0.75, child: Switch(value: p.stock, onChanged: (v) => setState(() => p.stock = v))),
+              Text(p.stock ? 'متاح' : 'خلص', style: ts(10.5, FontWeight.w700, p.stock ? const Color(0xFF1E9E5A) : C.red)),
+            ]),
+          ),
+        ),
+        Expanded(
+          flex: 18,
+          child: Row(children: [
+            _iconBtn(Icons.edit_outlined, C.blue, () => _productDialog(p: p)),
+            const SizedBox(width: 8),
+            _iconBtn(Icons.delete_outline, C.red, () => admin.deleteProduct(p)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Future<void> _productDialog({AProduct? p}) async {
+    final isNew = p == null;
+    final name = TextEditingController(text: p?.name ?? '');
+    final price = TextEditingController(text: p == null ? '' : '${p.price}');
+    final unit = TextEditingController(text: p?.unit ?? 'كيلو');
+    final img = TextEditingController(text: p?.img ?? 'assets/products/tomato.jpg');
+    var cat = p?.cat ?? (admin.categories.isEmpty ? 'خضار وفاكهة' : admin.categories.first.name);
+    var stock = p?.stock ?? true;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          child: Container(
+            width: 520,
+            padding: const EdgeInsets.all(20),
+            child: SingleChildScrollView(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                Text(isNew ? 'منتج جديد' : 'تعديل منتج', style: ts(16, FontWeight.w900, C.ink)),
+                const SizedBox(height: 16),
+                _formField('اسم المنتج', name),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Expanded(child: _formField('السعر (ج.م)', price, number: true)),
+                  const SizedBox(width: 10),
+                  Expanded(child: _formField('الوحدة', unit)),
+                ]),
+                const SizedBox(height: 12),
+                Text('القسم', style: ts(11.5, FontWeight.w700, C.ink)),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(10), border: Border.all(color: C.line)),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: admin.categories.any((c) => c.name == cat) ? cat : null,
+                      isExpanded: true,
+                      items: [
+                        for (final c in admin.categories)
+                          DropdownMenuItem(value: c.name, child: Text(c.name, style: ts(12, FontWeight.w600, C.ink))),
+                      ],
+                      onChanged: (v) => setLocal(() => cat = v ?? cat),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _formField('رابط الصورة (أو مسار أصل)', img),
+                const SizedBox(height: 12),
+                Row(children: [
+                  PImg(img.text, width: 54, height: 54, radius: BorderRadius.circular(10)),
+                  const SizedBox(width: 10),
+                  Text('المعاينة', style: ts(11, FontWeight.w600, C.grey)),
+                  const Spacer(),
+                  Text('متاح في المخزون', style: ts(11.5, FontWeight.w700, C.ink)),
+                  Switch(value: stock, onChanged: (v) => setLocal(() => stock = v)),
+                ]),
+                const SizedBox(height: 18),
+                Row(children: [
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () {
+                        final pr = int.tryParse(price.text.trim()) ?? 0;
+                        if (name.text.trim().isEmpty || pr <= 0) return;
+                        if (isNew) {
+                          admin.saveProduct(
+                            AProduct(
+                              id: 'p${100 + admin.items.length}',
+                              name: name.text.trim(),
+                              cat: cat,
+                              img: img.text.trim(),
+                              unit: unit.text.trim(),
+                              price: pr,
+                              stock: stock,
+                            ),
+                            isNew: true,
+                          );
+                        } else {
+                          p!.name = name.text.trim();
+                          p.price = pr;
+                          p.cat = cat;
+                          p.unit = unit.text.trim();
+                          p.img = img.text.trim();
+                          p.stock = stock;
+                          admin.saveProduct(p);
+                        }
+                        Navigator.of(ctx).pop();
+                      },
+                      child: Container(
+                        height: 44,
+                        decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(11)),
+                        child: Center(child: Text(isNew ? 'إضافة المنتج' : 'حفظ التعديل', style: ts(13, FontWeight.w800, Colors.white))),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  GestureDetector(
+                    onTap: () => Navigator.of(ctx).pop(),
+                    child: Container(
+                      height: 44,
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(11), border: Border.all(color: C.line)),
+                      child: Center(child: Text('إلغاء', style: ts(13, FontWeight.w700, C.grey))),
+                    ),
+                  ),
+                ]),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _formField(String label, TextEditingController c, {bool number = false}) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: ts(11.5, FontWeight.w700, C.ink)),
+      const SizedBox(height: 6),
+      Container(
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(10), border: Border.all(color: C.line)),
+        child: Center(
+          child: TextField(
+            controller: c,
+            keyboardType: number ? TextInputType.number : TextInputType.text,
+            style: ts(12.5, FontWeight.w600, C.ink),
+            decoration: const InputDecoration(border: InputBorder.none, isDense: true),
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  // ---------------------------------- الأقسام ----------------------------------
+
+  Widget _catsPage() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _pageHead('الأقسام', '${admin.categories.length} قسم في المتجر', action: 'قسم جديد', onAction: _catDialog),
+      const SizedBox(height: 16),
+      _panel(
+        title: 'أقسام المتجر',
+        child: Wrap(spacing: 12, runSpacing: 12, children: [
+          for (final c in admin.categories) _catCard(c),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _catCard(Cat c) {
+    return Container(
+      width: 232,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
+      child: Row(children: [
+        PImg(c.img, width: 46, height: 46, radius: BorderRadius.circular(11)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(c.name, style: ts(12.5, FontWeight.w800, C.ink)),
+            Text('${admin.countOf(c.name)} منتج', style: ts(10.5, FontWeight.w600, C.grey)),
+          ]),
+        ),
+        _iconBtn(Icons.delete_outline, C.red, () => admin.deleteCategory(c)),
+      ]),
+    );
+  }
+
+  Future<void> _catDialog() async {
+    final name = TextEditingController();
+    final img = TextEditingController(text: 'assets/products/tomato.jpg');
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        child: Container(
+          width: 420,
+          padding: const EdgeInsets.all(20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('قسم جديد', style: ts(16, FontWeight.w900, C.ink)),
+            const SizedBox(height: 16),
+            _formField('اسم القسم', name),
+            const SizedBox(height: 12),
+            _formField('رابط صورة القسم', img),
+            const SizedBox(height: 18),
+            Row(children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: () {
+                    if (name.text.trim().isEmpty) return;
+                    admin.addCategory(name.text.trim(), img.text.trim());
+                    Navigator.of(ctx).pop();
+                  },
+                  child: Container(
+                    height: 44,
+                    decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(11)),
+                    child: Center(child: Text('إضافة', style: ts(13, FontWeight.w800, Colors.white))),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              GestureDetector(
+                onTap: () => Navigator.of(ctx).pop(),
+                child: Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(11), border: Border.all(color: C.line)),
+                  child: Center(child: Text('إلغاء', style: ts(13, FontWeight.w700, C.grey))),
+                ),
+              ),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------- المناديب ----------------------------------
+
+  Widget _couriersPage() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _pageHead('المناديب', '${admin.couriers.where((c) => c.online).length} مندوب متاح من ${admin.couriers.length}'),
+      const SizedBox(height: 16),
+      _panel(
+        title: 'فريق التوصيل',
+        child: Wrap(spacing: 12, runSpacing: 12, children: [
+          for (final c in admin.couriers) _courierCard(c),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _courierCard(ACourier c) {
+    return Container(
+      width: 268,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(color: C.soft, shape: BoxShape.circle),
+            child: Center(child: Text(c.name.substring(0, 1), style: ts(16, FontWeight.w900, C.blue))),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(c.name, style: ts(13, FontWeight.w800, C.ink)),
+              Text(c.phone, style: ts(10.5, FontWeight.w600, C.grey)),
+            ]),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: c.online ? const Color(0xFFE6F6EC) : const Color(0xFFFDECEC),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(c.online ? 'متاح' : 'مش متاح',
+                style: ts(10, FontWeight.w800, c.online ? const Color(0xFF1E9E5A) : C.red)),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          const Icon(Icons.two_wheeler_outlined, size: 15, color: C.grey),
+          const SizedBox(width: 6),
+          Text(c.vehicle, style: ts(11, FontWeight.w600, C.grey)),
+          const Spacer(),
+          Text('${c.orders} طلبات النهاردة', style: ts(11, FontWeight.w700, C.ink)),
+        ]),
+        const SizedBox(height: 8),
+        Row(children: [
+          Text('متاح للطلبات', style: ts(11, FontWeight.w600, C.grey)),
+          const Spacer(),
+          Transform.scale(scale: 0.8, child: Switch(value: c.online, onChanged: (v) => admin.toggleCourier(c, v))),
+        ]),
+      ]),
+    );
+  }
+
+  // ---------------------------------- مشتركات ----------------------------------
+
+  Widget _pageHead(String title, String sub, {String? action, VoidCallback? onAction}) {
+    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: ts(20, FontWeight.w900, C.ink)),
+          const SizedBox(height: 3),
+          Text(sub, style: ts(12, FontWeight.w600, C.grey)),
+        ]),
+      ),
+      if (action != null)
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onAction,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+            decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(11)),
+            child: Row(children: [
+              const Icon(Icons.add, size: 16, color: Colors.white),
+              const SizedBox(width: 6),
+              Text(action, style: ts(12.5, FontWeight.w800, Colors.white)),
+            ]),
+          ),
+        ),
+    ]);
+  }
+
+  Widget _stat(String label, String value, Color color, IconData icon) {
+    return Container(
+      width: 190,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
+      child: Row(children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(color: color.withOpacity(0.12), borderRadius: BorderRadius.circular(11)),
+          child: Icon(icon, size: 19, color: color),
+        ),
+        const SizedBox(width: 10),
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(value, style: ts(17, FontWeight.w900, C.ink)),
+          Text(label, style: ts(10.5, FontWeight.w600, C.grey)),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _panel({required String title, required Widget child}) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.line)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(title, style: ts(14, FontWeight.w800, C.ink)),
+        const SizedBox(height: 10),
+        child,
+      ]),
+    );
+  }
+
+  Widget _tableWrap(List<Widget> rows) {
+    return LayoutBuilder(builder: (context, c) {
+      final w = c.maxWidth < 820 ? 820.0 : c.maxWidth;
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SizedBox(width: w, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows)),
+      );
+    });
+  }
+
+  Widget _headRow(List<String> cells) {
+    const flexes = [14, 20, 14, 12, 16, 24];
+    final list = <Widget>[];
+    for (int i = 0; i < cells.length; i++) {
+      final flex = i < flexes.length ? flexes[i] : 14;
+      if (cells.length == 6) {
+        list.add(Expanded(flex: flex, child: Text(cells[i], style: ts(11, FontWeight.w800, C.grey))));
+      } else {
+        list.add(Expanded(flex: i == 0 ? 10 : (i == 1 ? 26 : (i == 4 ? 14 : 18)), child: Text(cells[i], style: ts(11, FontWeight.w800, C.grey))));
+      }
+    }
+    return Padding(padding: const EdgeInsets.only(bottom: 6), child: Row(children: list));
+  }
+
+  Widget _chip(String s) {
+    final c = statusColor(s);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(color: c.withOpacity(0.12), borderRadius: BorderRadius.circular(8)),
+      child: Text(s, style: ts(10.5, FontWeight.w800, c)),
+    );
+  }
+
+  Widget _iconBtn(IconData icon, Color color, VoidCallback onTap) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(7),
+        decoration: BoxDecoration(color: color.withOpacity(0.09), borderRadius: BorderRadius.circular(9)),
+        child: Icon(icon, size: 16, color: color),
+      ),
+    );
+  }
+}
