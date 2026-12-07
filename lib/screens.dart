@@ -515,8 +515,8 @@ class CategoriesScreen extends StatelessWidget {
           child: GridView.builder(
             padding: const EdgeInsets.all(16),
             itemCount: cats.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: (MediaQuery.of(context).size.width / 200).floor().clamp(2, 6),
               crossAxisSpacing: 12,
               mainAxisSpacing: 12,
               childAspectRatio: 0.95,
