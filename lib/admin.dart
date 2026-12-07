@@ -990,13 +990,13 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
-  Future<void> _productDialog({AProduct? p}) async {
+  Future<void> _productDialog({AProduct? p, String? presetCat}) async {
     final isNew = p == null;
     final name = TextEditingController(text: p?.name ?? '');
     final price = TextEditingController(text: p == null ? '' : '${p.price}');
     final unit = TextEditingController(text: p?.unit ?? 'كيلو');
     final img = TextEditingController(text: p?.img ?? 'assets/products/tomato.jpg');
-    var cat = p?.cat ?? (admin.categories.isEmpty ? 'خضار وفاكهة' : admin.categories.first.name);
+    var cat = p?.cat ?? presetCat ?? (admin.categories.isEmpty ? 'خضار وفاكهة' : admin.categories.first.name);
     var stock = p?.stock ?? true;
 
     await showDialog<void>(
@@ -1140,7 +1140,9 @@ class _AdminHomeState extends State<AdminHome> {
   }
 
   Widget _catCard(Cat c) {
-    return Container(
+    return GestureDetector(
+      onTap: () => _catProducts(c),
+      child: Container(
       width: 232,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
@@ -1155,6 +1157,64 @@ class _AdminHomeState extends State<AdminHome> {
         ),
         _iconBtn(Icons.delete_outline, C.red, () => admin.deleteCategory(c)),
       ]),
+      ),
+    );
+  }
+
+  /// منتجات قسم واحد من الداشبورد + إضافة منتج جواه على طول.
+  Future<void> _catProducts(Cat c) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        child: Container(
+          width: 520,
+          padding: const EdgeInsets.all(20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(child: Text(c.name, style: ts(16, FontWeight.w900, C.ink))),
+              Text('${admin.countOf(c.name)} منتج', style: ts(11, FontWeight.w600, C.grey)),
+            ]),
+            const SizedBox(height: 14),
+            GestureDetector(
+              onTap: () async {
+                Navigator.of(ctx).pop();
+                await _productDialog(presetCat: c.name);
+                if (mounted) setState(() {});
+              },
+              child: Container(
+                height: 40,
+                decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(10)),
+                child: Center(child: Text('منتج جديد في ${c.name}', style: ts(12, FontWeight.w800, Colors.white))),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(children: [
+                  for (final p in admin.items.where((x) => x.cat == c.name))
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(10), border: Border.all(color: C.line)),
+                      child: Row(children: [
+                        PImg(p.img, width: 38, height: 38, radius: BorderRadius.circular(9)),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(p.name, style: ts(12, FontWeight.w700, C.ink))),
+                        Text(money(p.price), style: ts(11.5, FontWeight.w800, C.ink)),
+                      ]),
+                    ),
+                  if (admin.countOf(c.name) == 0)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Text('مفيش منتجات في القسم ده لسه', style: ts(12, FontWeight.w600, C.grey)),
+                    ),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 
