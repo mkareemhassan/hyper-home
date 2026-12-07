@@ -15,7 +15,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
-    - assets/banner_cart.jpg
+    - assets/banner_cart2.jpg
     - assets/logo_cart.png
     - assets/logo_word.png
     - assets/logo_bar.png
