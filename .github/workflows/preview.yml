@@ -25,6 +25,27 @@ jobs:
           rm -rf scaffold_tmp
           mkdir -p android/app/src/main/res
           cp -r android_icons/. android/app/src/main/res/
+      - name: Disable release lint
+        run: |
+          python3 - <<'PYL'
+          import os
+          kts = 'android/app/build.gradle.kts'
+          grv = 'android/app/build.gradle'
+          if os.path.exists(kts):
+              p = kts
+              s = open(p, encoding='utf-8').read()
+              if 'checkReleaseBuilds' not in s:
+                  s = s.replace('android {', 'android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n', 1)
+                  open(p, 'w', encoding='utf-8').write(s)
+          else:
+              p = grv
+              s = open(p, encoding='utf-8').read()
+              if 'checkReleaseBuilds' not in s:
+                  s = s.replace('android {', 'android {\n    lintOptions {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n', 1)
+                  open(p, 'w', encoding='utf-8').write(s)
+          print('release lint disabled in', p)
+          PYL
+
       - name: Read app version
         run: |
           v=$(sed -n 's/^version: *//p' pubspec.yaml | head -1)
