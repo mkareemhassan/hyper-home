@@ -5,7 +5,6 @@ import 'store.dart';
 import 'widgets.dart';
 
 /// لوحة تحكم هايبر هوم — صفحة مستقلة على نفس الموقع: /#/admin
-/// نسخة تجريبية: كل البيانات وهمية في الذاكرة، مفيش سيرفر ولا حفظ.
 
 const kStatuses = <String>['جديد', 'جاري التحضير', 'مع المندوب', 'في الطريق', 'تم التسليم'];
 
@@ -268,6 +267,12 @@ class AdminState extends ChangeNotifier {
     // الحساب الحقيقي الأول. لو السيرفر رفض، الديمو القديم بيفضل شغال
     // لحد ما نتأكد إن حساب المالك بيدخل، عشان مايتقفلش على صاحب المتجر.
     realAccount = await remote.adminSignIn(e, p);
+    if (!realAccount) {
+      logged = false;
+      loginError = 'الإيميل أو كلمة المرور غلط';
+      notifyListeners();
+      return;
+    }
     logged = true;
     loginError = null;
     notifyListeners();
@@ -500,7 +505,7 @@ class _AdminLoginState extends State<AdminLogin> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(color: C.soft, borderRadius: BorderRadius.circular(10)),
-                    child: Text('نسخة تجريبية — الدخول بأي إيميل وكلمة مرور. البيانات وهمية ومش محفوظة على سيرفر.',
+                    child: Text('الدخول بحساب المتجر فقط. لو مش عندك حساب، كلم المسؤول.',
                         style: ts(10.5, FontWeight.w600, C.blue)),
                   ),
                 ],
