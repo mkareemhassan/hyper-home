@@ -168,11 +168,6 @@ class _MapPainter extends CustomPainter {
     for (var y = 40.0; y < size.height; y += 105) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), thin);
     }
-    final water = Paint()..color = const Color(0xFFCFE3F5);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(size.width * 0.55, 20, 240, 70), const Radius.circular(10)),
-      water,
-    );
   }
 
   @override

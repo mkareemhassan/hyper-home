@@ -804,6 +804,7 @@ class _ProductScreenState extends State<ProductScreen> {
                     content: Text('تم إضافة ${p.name} للسلة', style: ts(13, FontWeight.w700, Colors.white)),
                     duration: const Duration(seconds: 2),
                     behavior: SnackBarBehavior.floating,
+                    margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
                     backgroundColor: C.ink,
                   ));
                     } : null),
@@ -1089,7 +1090,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
           ),
           Container(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
             color: Colors.white,
             child: SafeArea(
               top: false,
@@ -1634,8 +1635,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: SafeArea(
               bottom: false,
               child: Column(children: [
-                SizedBox(height: 44, child: Image.asset(Img.logo, fit: BoxFit.contain)),
-                const SizedBox(height: 14),
+                const SizedBox(height: 6),
+                SizedBox(height: 52, child: Image.asset(Img.logo, fit: BoxFit.contain)),
+                const SizedBox(height: 12),
                 Row(children: [
                   Container(
                     width: 54,

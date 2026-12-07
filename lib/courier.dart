@@ -157,7 +157,7 @@ class _CourierPageState extends State<CourierPage> {
             const Spacer(),
             if (phone != null) _logoutBtn() ?? const SizedBox(width: 40),
           ]),
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
           SizedBox(height: 54, child: Image.asset(Img.logo, fit: BoxFit.contain)),
           const SizedBox(height: 10),
           Text(title, style: ts(17, FontWeight.w900, Colors.white)),
