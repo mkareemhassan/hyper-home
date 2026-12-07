@@ -111,6 +111,20 @@ jobs:
           open(p, 'w', encoding='utf-8').write(s)
           PY
 
+      - name: Add location permissions for courier tracking
+        run: |
+          python3 - <<'PYL'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p, encoding='utf-8').read()
+          perms = ('    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n'
+                   '    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n'
+                   '    <uses-permission android:name="android.permission.INTERNET"/>\n')
+          if 'ACCESS_FINE_LOCATION' not in s:
+              s = s.replace('<application', perms + '    <application', 1)
+              open(p, 'w', encoding='utf-8').write(s)
+          print('location permissions:', 'ACCESS_FINE_LOCATION' in s)
+          PYL
+
       - name: Apply launcher icons
         run: |
           mkdir -p android/app/src/main/res

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'data.dart';
 import 'remote.dart';
 import 'widgets.dart';
@@ -81,8 +84,80 @@ class _CourierPageState extends State<CourierPage> {
   bool serverDown = false;
   List<COrder> list = [];
 
+  // مشاركة الموقع مع العميل
+  StreamSubscription<Position>? _posSub;
+  String? _shareOrder;
+  String? _shareMsg;
+  DateTime _lastPush = DateTime.fromMillisecondsSinceEpoch(0);
+
+  String _hms(DateTime d) =>
+      '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}:${d.second.toString().padLeft(2, '0')}';
+
+  /// بيبدأ يشارك موقع المندوب على الطلب من لحظة ما يبقى في الطريق.
+  Future<void> _startSharing(String orderNo) async {
+    await _stopSharing();
+    if (!mounted) return;
+    setState(() {
+      _shareOrder = orderNo;
+      _shareMsg = 'بنجهز الموقع...';
+    });
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        if (mounted) setState(() => _shareMsg = 'خدمة الموقع مقفولة على الموبايل - افتحها عشان العميل يشوفك');
+        return;
+      }
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
+        if (mounted) {
+          setState(() => _shareMsg = perm == LocationPermission.deniedForever
+              ? 'الموقع مرفوض نهائي - فعّله من إعدادات التطبيق'
+              : 'من غير إذن الموقع، العميل مش هيشوفك');
+        }
+        return;
+      }
+      if (mounted) setState(() => _shareMsg = 'بتشارك موقعك دلوقتي');
+      _posSub = Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 10),
+      ).listen((Position p) async {
+        final now = DateTime.now();
+        if (now.difference(_lastPush).inSeconds < 10) return;
+        _lastPush = now;
+        final r = await remote.rpc('courier_share_position', {
+          'p_token': token,
+          'p_order': orderNo,
+          'p_lat': p.latitude,
+          'p_lng': p.longitude,
+          'p_accuracy': p.accuracy,
+        });
+        if (!mounted) return;
+        if (r is Map && r['ok'] == true) {
+          setState(() => _shareMsg = 'موقعك متحدث ${_hms(now)}');
+        } else if (r is Map && r['error'] == 'order_closed') {
+          await _stopSharing();
+        }
+      }, onError: (Object e) {
+        if (mounted) setState(() => _shareMsg = 'الموقع قطع - حاول تاني');
+      });
+    } catch (_) {
+      if (mounted) setState(() => _shareMsg = 'مش قادر أشغل الموقع على الجهاز ده');
+    }
+  }
+
+  Future<void> _stopSharing() async {
+    await _posSub?.cancel();
+    _posSub = null;
+    if (mounted) {
+      setState(() {
+        _shareOrder = null;
+        _shareMsg = null;
+      });
+    }
+  }
+
   @override
   void dispose() {
+    _posSub?.cancel();
     userC.dispose();
     passC.dispose();
     super.dispose();
@@ -144,6 +219,13 @@ class _CourierPageState extends State<CourierPage> {
 
   Future<void> _set(COrder o, String status) async {
     final ok = await remote.rpc('courier_set_status', {'p_token': token, 'p_order': o.no, 'p_status': status});
+    if (ok == true) {
+      if (status == 'on_the_way') {
+        await _startSharing(o.no);
+      } else if (status == 'delivered' || status == 'cancelled') {
+        if (_shareOrder == o.no) await _stopSharing();
+      }
+    }
     await _load();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -155,6 +237,7 @@ class _CourierPageState extends State<CourierPage> {
   }
 
   void _logout() {
+    _stopSharing();
     setState(() {
       token = null;
       name = null;
@@ -259,6 +342,31 @@ class _CourierPageState extends State<CourierPage> {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(color: const Color(0xFFFDECEC), borderRadius: BorderRadius.circular(12)),
           child: Text('مش قادر أوصل للسيرفر دلوقتي - دوس تحديث', style: ts(11, FontWeight.w700, C.red)),
+        ),
+      if (_shareOrder != null)
+        Container(
+          margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: const Color(0xFFE8F0FF), borderRadius: BorderRadius.circular(12)),
+          child: Row(children: [
+            const Icon(Icons.my_location, size: 18, color: C.blue),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('مشاركة الموقع على ${_shareOrder}', style: ts(11.5, FontWeight.w800, C.ink)),
+                const SizedBox(height: 2),
+                Text(_shareMsg ?? '', style: ts(10.5, FontWeight.w600, C.grey)),
+              ]),
+            ),
+            GestureDetector(
+              onTap: _stopSharing,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: C.line)),
+                child: Text('إيقاف', style: ts(10.5, FontWeight.w800, C.red)),
+              ),
+            ),
+          ]),
         ),
       if (list.isEmpty)
         Padding(
