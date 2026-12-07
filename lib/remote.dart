@@ -649,9 +649,18 @@ class RemoteOrdersApi implements OrdersApi {
 
   @override
   Future<Map<int, String>> statuses() async {
-    final m = await r.statuses();
-    if (m.isEmpty) return _local.statuses();
-    return m;
+    // حالات الطلبات بقت بجلسة العميل نفسه: دالة customer_orders بترجّع طلباته
+    // هو بس (رقم الطلب، الحالة، الإجمالي، التاريخ). مفيش قراءة عامة لجدول
+    // الطلبات هنا، عشان القفل قفلها وماينفعش ترجع.
+    final rows = await customerApi.orders();
+    final out = <int, String>{};
+    for (final row in rows) {
+      final no = int.tryParse(RegExp(r'\d+').stringMatch('${row['order_number']}') ?? '');
+      if (no == null) continue;
+      out[no] = arStatus('${row['status']}');
+    }
+    if (out.isNotEmpty) return out;
+    return _local.statuses();
   }
 
   @override

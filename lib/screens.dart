@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'customer.dart';
 import 'data.dart';
@@ -1519,11 +1520,24 @@ class _OrdersScreenState extends State<OrdersScreen> {
   int tab = 0;
   static const tabs = ['الكل', 'قيد التوصيل', 'تم التوصيل'];
 
+  Timer? _refresh;
+
   @override
   void initState() {
     super.initState();
     // سجل الطلبات من السيرفر: عشان «طلباتي» تفضل موجودة بعد إعادة تحميل الصفحة.
     if (app.loggedIn) app.loadServerOrders();
+    // تحديث تلقائي كل ٢٠ ثانية: حالة الطلب تتغيّر من لوحة التحكم وتظهر هنا
+    // من غير ما العميل يعمل تحديث للصفحة.
+    _refresh = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (app.loggedIn) app.loadServerOrders();
+    });
+  }
+
+  @override
+  void dispose() {
+    _refresh?.cancel();
+    super.dispose();
   }
 
   /// طلبات السيرفر الأول، وبعدها أي طلب اتعمل على الجهاز ولسه مجاش في السيرفر.
