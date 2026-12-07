@@ -24,7 +24,10 @@ class _HomeScreenState extends State<HomeScreen> {
         : products.where((p) => p.name.contains(q) || p.cat.contains(q)).toList();
     return AnimatedBuilder(
       animation: app,
-      builder: (context, _) => ListView(
+      builder: (context, _) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1200),
+          child: ListView(
         padding: EdgeInsets.zero,
         children: [
           _header(context),
@@ -38,6 +41,8 @@ class _HomeScreenState extends State<HomeScreen> {
           _grid(context, list),
           const SizedBox(height: 16),
         ],
+          ),
+        ),
       ),
     );
   }
@@ -297,6 +302,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _offers(BuildContext context) {
     final list = offers;
+    if (MediaQuery.of(context).size.width >= 900) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 0),
+        child: Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [for (final p in list) _OfferCard(p, width: 170, imageHeight: 110)],
+        ),
+      );
+    }
     return SizedBox(
       height: 168,
       child: ListView.separated(
@@ -320,31 +335,37 @@ class _HomeScreenState extends State<HomeScreen> {
         ]),
       );
     }
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: list.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        childAspectRatio: 0.72,
-      ),
-      itemBuilder: (context, i) => ProductCard(list[i]),
-    );
+    return LayoutBuilder(builder: (context, c) {
+      final w = c.maxWidth;
+      final cols = w >= 1150 ? 6 : (w >= 950 ? 5 : (w >= 720 ? 4 : 2));
+      return GridView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: list.length,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: cols,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: cols >= 4 ? 0.80 : 0.72,
+        ),
+        itemBuilder: (context, i) => ProductCard(list[i]),
+      );
+    });
   }
 }
 
 class _OfferCard extends StatelessWidget {
   final Product p;
-  const _OfferCard(this.p);
+  final double width;
+  final double imageHeight;
+  const _OfferCard(this.p, {this.width = 86, this.imageHeight = 64});
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () => go(context, ProductScreen(p)),
       child: SizedBox(
-        width: 86,
+        width: width,
         child: Stack(clipBehavior: Clip.none, children: [
           Container(
             decoration: BoxDecoration(
@@ -354,7 +375,7 @@ class _OfferCard extends StatelessWidget {
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               SizedBox(
-                height: 64,
+                height: imageHeight,
                 child: ClipRRect(
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
                   child: Stack(fit: StackFit.expand, children: [
