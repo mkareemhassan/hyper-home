@@ -1131,7 +1131,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         app.address = addr.text;
                         final o = app.placeOrder();
                         Navigator.of(context).pushReplacement(
-                          MaterialPageRoute(builder: (_) => SuccessScreen(no: o.no)),
+                          MaterialPageRoute(builder: (_) => SuccessScreen(order: o)),
                         );
                       }
                     },
@@ -1369,8 +1369,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 }
 
 class SuccessScreen extends StatelessWidget {
-  final int no;
-  const SuccessScreen({super.key, required this.no});
+  final Order order;
+  const SuccessScreen({super.key, required this.order});
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -1387,13 +1387,14 @@ class SuccessScreen extends StatelessWidget {
             const SizedBox(height: 18),
             Text('تم استلام طلبك', style: ts(21, FontWeight.w900, C.ink)),
             const SizedBox(height: 6),
-            Text('طلب رقم #$no', style: ts(14, FontWeight.w700, C.blue)),
+            Text('طلب رقم #${order.no}', style: ts(14, FontWeight.w700, C.blue)),
             const SizedBox(height: 4),
             Text('هنتواصل معاك لتأكيد التوصيل', style: ts(12, FontWeight.w500, C.grey)),
             const SizedBox(height: 24),
             PrimaryBtn('متابعة الطلب', onTap: () {
-              Navigator.of(context).pop();
-              Navigator.of(context).pop();
+              Navigator.of(context).pushReplacement(
+                MaterialPageRoute(builder: (_) => OrderTrackingScreen(order)),
+              );
             }),
           ]),
         ),
