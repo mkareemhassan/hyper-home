@@ -18,9 +18,13 @@ const String supaKey = 'sb_publishable_Tf_lEmduv2xcwQByAA0d1Q_czc6qcsN';
 
 const Duration _timeout = Duration(seconds: 8);
 
-Map<String, String> get _headers => const {
+/// توكن جلسة المشرف (Supabase Auth). بيتحط بعد تسجيل دخول لوحة التحكم،
+/// وكل كتابة من اللوحة بتبقى بيه — القاعدة بترفض أي كتابة من غيره.
+String? adminAccessToken;
+
+Map<String, String> get _headers => {
       'apikey': supaKey,
-      'Authorization': 'Bearer $supaKey',
+      'Authorization': 'Bearer ${adminAccessToken ?? supaKey}',
       'Content-Type': 'application/json',
       'Accept': 'application/json',
     };
@@ -112,28 +116,11 @@ class Remote {
     }
   }
 
-  /// بيسجّل الطلب في قاعدة البيانات. بيرجع رقم الطلب الحقيقي أو null لو فشل.
+  /// بيسجّل الطلب في قاعدة البيانات عن طريق دالة place_order.
+  /// السيرفر هو اللي بيولّد رقم الطلب، وبيكتب الأصناف وسجل الحالة مع بعض.
   Future<String?> pushOrder(Order o,
       {String? customerName, String? phone, String? address, String? couponCode, int discount = 0}) async {
     try {
-      // رقم الطلب بيتولد من السيرفر مش من عدّاد الموبايل: الترقيم المحلي كان
-      // بيصطدم بأرقام موجودة، فالسيرفر بيرفض الطلب والطلب يفضل على الجهاز بس.
-      var nextNo = o.no;
-      var orderNumber = 'HH-$nextNo';
-      try {
-        final r = await http
-            .get(Uri.parse('$supaUrl/rest/v1/orders?select=order_number'), headers: _headers)
-            .timeout(_timeout);
-        if (r.statusCode == 200) {
-          for (final row in jsonDecode(utf8.decode(r.bodyBytes)) as List) {
-            final n = int.tryParse(
-                    RegExp(r'\d+').stringMatch('${(row as Map)['order_number']}') ?? '') ??
-                0;
-            if (n > nextNo) nextNo = n;
-          }
-          orderNumber = 'HH-$nextNo';
-        }
-      } catch (_) {}
       final items = <Map<String, dynamic>>[];
       for (final l in o.lines) {
         items.add({
@@ -143,79 +130,28 @@ class Remote {
           'quantity': l.qty,
         });
       }
-      // مفتاح عشوائي للطلب: بيخلّي الحساب يقدر يربط الطلب بيه بس،
-      // فمفيش حد يقدر ياخد طلب غيره بمجرد ما يعرف رقمه.
+      // مفتاح عشوائي للطلب: بيثبت إن اللي بيقرأ الطلب أو موقعه هو صاحبه.
       final claimKey = _newClaimKey();
       lastClaimKey = claimKey;
-      final body = {
-        'order_number': orderNumber,
-        'claim_key': claimKey,
-        'customer_name': (customerName == null || customerName.isEmpty) ? 'عميل هايبر هوم' : customerName,
-        'customer_phone': (phone == null || phone.isEmpty) ? '01000000000' : phone,
-        'address': (address == null || address.isEmpty) ? 'بني سويف' : address,
-        'payment_method': app.payment,
-        'subtotal': o.total + discount,
-        'delivery_fee': 0,
-        'discount': discount,
-        'total': o.total,
-        'status': 'pending',
-        if (couponCode != null && couponCode.isNotEmpty) 'coupon_code': couponCode,
-      };
-      http.Response? res;
-      for (var attempt = 0; attempt < 8; attempt++) {
-        body['order_number'] = orderNumber;
-        res = await http
-            .post(Uri.parse('$supaUrl/rest/v1/orders'),
-                headers: {..._headers, 'Prefer': 'return=representation'}, body: jsonEncode(body))
-            .timeout(_timeout);
-        if (res.statusCode < 300) break;
-        if (res.statusCode == 409) {
-          nextNo++;
-          orderNumber = 'HH-$nextNo';
-          continue;
-        }
-        break;
+      final r = await rpc('place_order', {
+        'p_claim_key': claimKey,
+        'p_customer_name': customerName ?? '',
+        'p_customer_phone': phone ?? '',
+        'p_address': address ?? '',
+        'p_payment_method': app.payment,
+        'p_subtotal': o.total + discount,
+        'p_delivery_fee': 0,
+        'p_discount': discount,
+        'p_total': o.total,
+        'p_items': items,
+        'p_coupon_code': couponCode,
+        'p_customer_token': customerApi.token,
+      });
+      if (r is Map && r['ok'] == true) {
+        return (r['order_number'] ?? '').toString();
       }
-      if (res == null || res.statusCode >= 300) {
-        lastError = 'order ${res?.statusCode} ${utf8.decode(res?.bodyBytes ?? const <int>[])}';
-        return null;
-      }
-      final row = (jsonDecode(utf8.decode(res.bodyBytes)) as List).first as Map<String, dynamic>;
-      final id = (row['id'] ?? '').toString();
-
-      // الكوبون بيتحسب مرة واحدة على السيرفر بعد نجاح الطلب.
-      if (couponCode != null && couponCode.isNotEmpty) {
-        await rpc('coupon_use', {'p_code': couponCode});
-      }
-
-      // لو العميل داخل بحسابه، الطلب بيتبع حسابه. الزائر ما بيربطش طلبه بأي حساب.
-      final tok = customerApi.token;
-      if ((tok ?? '').isNotEmpty) {
-        await rpc('customer_claim_order', {
-          'p_token': tok,
-          'p_order_number': orderNumber,
-          'p_claim_key': claimKey,
-        });
-      }
-
-      // الأصناف وحالة الطلب
-      try {
-        final itemsBody = items.map((i) => {...i, 'order_id': id}).toList();
-        await http
-            .post(Uri.parse('$supaUrl/rest/v1/order_items'),
-                headers: {..._headers, 'Prefer': 'return=minimal'}, body: jsonEncode(itemsBody))
-            .timeout(_timeout);
-      } catch (_) {}
-      try {
-        await http
-            .post(Uri.parse('$supaUrl/rest/v1/order_status_history'),
-                headers: {..._headers, 'Prefer': 'return=minimal'},
-                body: jsonEncode([
-                  {'order_id': id, 'status': 'pending', 'note': 'الطلب اتعمل من التطبيق'}
-                ]))
-            .timeout(_timeout);
-      } catch (_) {}
-      return orderNumber;
+      lastError = 'place_order ${r is Map ? (r['error'] ?? r) : r}';
+      return null;
     } catch (e) {
       lastError = e.toString();
       return null;
@@ -243,11 +179,7 @@ class Remote {
 
   Future<void> setStatus(int no, String status) async {
     try {
-      await http
-          .patch(Uri.parse('$supaUrl/rest/v1/orders?order_number=eq.HH-$no'),
-              headers: {..._headers, 'Prefer': 'return=minimal'},
-              body: jsonEncode({'status': enStatus(status), 'updated_at': DateTime.now().toUtc().toIso8601String()}))
-          .timeout(_timeout);
+      await rpc('admin_set_order_status', {'p_order': 'HH-$no', 'p_status': enStatus(status)});
       final rows = await http
           .get(Uri.parse('$supaUrl/rest/v1/orders?select=id&order_number=eq.HH-$no'), headers: _headers)
           .timeout(_timeout);
@@ -348,7 +280,14 @@ class Remote {
               headers: const {'apikey': supaKey, 'Content-Type': 'application/json'},
               body: jsonEncode({'email': email, 'password': password}))
           .timeout(_timeout);
-      return r.statusCode == 200;
+      if (r.statusCode != 200) {
+        adminAccessToken = null;
+        return false;
+      }
+      final m = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+      final t = (m['access_token'] ?? '').toString();
+      adminAccessToken = t.isEmpty ? null : t;
+      return adminAccessToken != null;
     } catch (_) {
       return false;
     }
@@ -433,6 +372,7 @@ class Remote {
 
   /// كود استلام آخر طلب اتعمل من الجهاز ده.
   String? lastClaimKey;
+
 
   /// أكواد استلام الطلبات محفوظة على الجهاز: بيفضل معاه بعد إعادة تحميل الصفحة،
   /// ومحتاجها عشان يقرأ موقع المندوب على طلبه هو بس.
@@ -535,29 +475,26 @@ class Remote {
     return r == true;
   }
 
-  /// بيانات التتبع الحقيقية للطلب: الحالة من السيرفر، المندوب المسند عليه
-  /// (باسمه ورقمه)، وتوقيتات المراحل من سجل الحالة.
+  /// بيانات التتبع الحقيقية للطلب عن طريق دالة order_track:
+  /// الحالة والمندوب وسجل المراحل، لأصحاب الطلب بس (كود الاستلام أو توكن الحساب).
   Future<TrackingInfo?> trackInfo(int no) async {
     try {
-      final res = await http
-          .get(
-              Uri.parse('$supaUrl/rest/v1/orders?select=status,created_at,couriers(name,phone),order_status_history(status,created_at)&order_number=eq.HH-$no'),
-              headers: _headers)
-          .timeout(_timeout);
-      if (res.statusCode != 200) return null;
-      final list = jsonDecode(utf8.decode(res.bodyBytes)) as List;
-      if (list.isEmpty) return null;
-      final m = list.first as Map<String, dynamic>;
-      final st = (m['status'] ?? '').toString();
-      final cou = m['couriers'] is Map ? (m['couriers'] as Map) : const <String, dynamic>{};
-      final driver = (cou['name'] ?? '').toString();
-      final phone = (cou['phone'] ?? '').toString();
-      final created = DateTime.tryParse((m['created_at'] ?? '').toString())?.toLocal();
+      final claim = await claimFor(no);
+      final tok = customerApi.token;
+      final key = (claim != null && claim.isNotEmpty)
+          ? claim
+          : ((tok != null && tok.isNotEmpty) ? tok : null);
+      final r = await rpc('order_track', {'p_order': 'HH-$no', 'p_key': key});
+      if (r is! Map || r['ok'] != true) return null;
+      final st = (r['status'] ?? '').toString();
+      final driver = (r['courier_name'] ?? '').toString();
+      final phone = (r['courier_phone'] ?? '').toString();
+      final created = DateTime.tryParse((r['created_at'] ?? '').toString())?.toLocal();
       final hist = <String, String>{};
-      final raw = m['order_status_history'];
+      final raw = r['history'];
       if (raw is List) {
         for (final h in raw) {
-          final hm = h as Map<String, dynamic>;
+          final hm = h as Map;
           final hs = (hm['status'] ?? '').toString();
           final ht = DateTime.tryParse((hm['created_at'] ?? '').toString())?.toLocal();
           if (hs.isNotEmpty && ht != null) hist[hs] = _clock(ht);
