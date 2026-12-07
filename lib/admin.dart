@@ -314,6 +314,31 @@ class AdminState extends ChangeNotifier {
     return remote.setCourierPassword(c.id, pass);
   }
 
+  /// إضافة مندوب جديد: بيتسجل في السيرفر، وبعد كده بنجيب الـ id بتاعه عشان نحط له كلمة المرور.
+  Future<bool> addCourier({required String name, required String phone, required String username, required String password}) async {
+    if (!live) {
+      couriers.add(ACourier(name: name, phone: phone, username: username, vehicle: '', online: true));
+      notifyListeners();
+      return true;
+    }
+    final ok = await remote.saveCourierRow(row: {
+      'name': name,
+      'phone': phone,
+      'username': username,
+      'status': 'available',
+    });
+    if (!ok) return false;
+    await loadServer();
+    for (final c in couriers) {
+      if (c.username == username) {
+        await remote.setCourierPassword(c.id, password);
+        break;
+      }
+    }
+    notifyListeners();
+    return true;
+  }
+
   void saveProduct(AProduct p, {bool isNew = false}) {
     if (isNew) items.insert(0, p);
     if (live) {
@@ -1290,7 +1315,8 @@ class _AdminHomeState extends State<AdminHome> {
 
   Widget _couriersPage() {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _pageHead('المناديب', '${admin.couriers.where((c) => c.online).length} مندوب متاح من ${admin.couriers.length}'),
+      _pageHead('المناديب', '${admin.couriers.where((c) => c.online).length} مندوب متاح من ${admin.couriers.length}',
+          action: 'مندوب جديد', onAction: _courierDialog),
       const SizedBox(height: 16),
       _panel(
         title: 'فريق التوصيل',
@@ -1299,6 +1325,87 @@ class _AdminHomeState extends State<AdminHome> {
         ]),
       ),
     ]);
+  }
+
+  /// إضافة مندوب من الشاشة: اسم، موبايل، اسم دخول، وكلمة مرور.
+  Future<void> _courierDialog() async {
+    final name = TextEditingController();
+    final phone = TextEditingController();
+    final user = TextEditingController();
+    final pass = TextEditingController();
+    String? err;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          child: Container(
+            width: 460,
+            padding: const EdgeInsets.all(20),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('مندوب جديد', style: ts(16, FontWeight.w900, C.ink)),
+              const SizedBox(height: 16),
+              _formField('اسم المندوب', name),
+              const SizedBox(height: 12),
+              _formField('الموبايل', phone, number: true),
+              const SizedBox(height: 12),
+              _formField('اسم الدخول (إنجليزي)', user),
+              const SizedBox(height: 12),
+              _formField('كلمة المرور (6 حروف على الأقل)', pass),
+              if (err != null) ...[
+                const SizedBox(height: 8),
+                Text(err!, style: ts(11, FontWeight.w700, C.red)),
+              ],
+              const SizedBox(height: 18),
+              Row(children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () async {
+                      final n = name.text.trim();
+                      final ph = phone.text.trim();
+                      final u = user.text.trim();
+                      final pw = pass.text.trim();
+                      if (n.isEmpty || ph.isEmpty || u.isEmpty || pw.length < 6) {
+                        setLocal(() => err = 'املأ الاسم والموبايل واسم الدخول، وكلمة مرور 6 حروف على الأقل');
+                        return;
+                      }
+                      if (admin.couriers.any((c) => c.username == u)) {
+                        setLocal(() => err = 'اسم الدخول ده مستخدم بالفعل');
+                        return;
+                      }
+                      Navigator.of(ctx).pop();
+                      final ok = await admin.addCourier(name: n, phone: ph, username: u, password: pw);
+                      if (!mounted) return;
+                      setState(() {});
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text(ok ? 'تمت إضافة $n' : 'مقدرتش أضيف المندوب، جرب تاني',
+                            style: ts(12, FontWeight.w700, Colors.white)),
+                        backgroundColor: ok ? const Color(0xFF1FA463) : C.red,
+                      ));
+                    },
+                    child: Container(
+                      height: 44,
+                      decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(11)),
+                      child: Center(child: Text('إضافة المندوب', style: ts(13, FontWeight.w800, Colors.white))),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                GestureDetector(
+                  onTap: () => Navigator.of(ctx).pop(),
+                  child: Container(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(11), border: Border.all(color: C.line)),
+                    child: Center(child: Text('إلغاء', style: ts(13, FontWeight.w700, C.grey))),
+                  ),
+                ),
+              ]),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _courierCard(ACourier c) {
