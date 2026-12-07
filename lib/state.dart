@@ -12,7 +12,7 @@ class CartLine {
 }
 
 class Order {
-  final int no;
+  int no;
   final String date;
   final int total;
   final String phone;
@@ -205,6 +205,9 @@ class AppState extends ChangeNotifier {
         phone: customerPhone ?? phone,
         address: address);
     o.savedToServer = saved != null;
+    // بنعرض للعميل نفس الرقم اللي على السيرفر، مش رقم محلي ممكن يتصادم معاه.
+    final serverNo = int.tryParse(RegExp(r'\d+').stringMatch(saved ?? '') ?? '');
+    if (saved != null && serverNo != null) o.no = serverNo;
     notifyListeners();
     return o;
   }

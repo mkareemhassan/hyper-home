@@ -7,6 +7,7 @@ class C {
   static const blue2 = Color(0xFF2E74E8);
   static const yellow = Color(0xFFFFC928);
   static const red = Color(0xFFE9232D);
+  static const green = Color(0xFF12A150);
   static const ink = Color(0xFF10234A);
   static const bg = Color(0xFFF4F7FF);
   static const line = Color(0xFFE5EBF8);

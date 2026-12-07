@@ -111,7 +111,24 @@ class Remote {
   /// بيسجّل الطلب في قاعدة البيانات. بيرجع رقم الطلب الحقيقي أو null لو فشل.
   Future<String?> pushOrder(Order o, {String? customerName, String? phone, String? address}) async {
     try {
-      final orderNumber = 'HH-${o.no}';
+      // رقم الطلب بيتولد من السيرفر مش من عدّاد الموبايل: الترقيم المحلي كان
+      // بيصطدم بأرقام موجودة، فالسيرفر بيرفض الطلب والطلب يفضل على الجهاز بس.
+      var nextNo = o.no;
+      var orderNumber = 'HH-$nextNo';
+      try {
+        final r = await http
+            .get(Uri.parse('$supaUrl/rest/v1/orders?select=order_number'), headers: _headers)
+            .timeout(_timeout);
+        if (r.statusCode == 200) {
+          for (final row in jsonDecode(utf8.decode(r.bodyBytes)) as List) {
+            final n = int.tryParse(
+                    RegExp(r'\d+').stringMatch('${(row as Map)['order_number']}') ?? '') ??
+                0;
+            if (n > nextNo) nextNo = n;
+          }
+          orderNumber = 'HH-$nextNo';
+        }
+      } catch (_) {}
       final items = <Map<String, dynamic>>[];
       for (final l in o.lines) {
         items.add({
@@ -132,12 +149,23 @@ class Remote {
         'total': o.total,
         'status': 'pending',
       };
-      final res = await http
-          .post(Uri.parse('$supaUrl/rest/v1/orders'),
-              headers: {..._headers, 'Prefer': 'return=representation'}, body: jsonEncode(body))
-          .timeout(_timeout);
-      if (res.statusCode >= 300) {
-        lastError = 'order ${res.statusCode} ${utf8.decode(res.bodyBytes)}';
+      http.Response? res;
+      for (var attempt = 0; attempt < 8; attempt++) {
+        body['order_number'] = orderNumber;
+        res = await http
+            .post(Uri.parse('$supaUrl/rest/v1/orders'),
+                headers: {..._headers, 'Prefer': 'return=representation'}, body: jsonEncode(body))
+            .timeout(_timeout);
+        if (res.statusCode < 300) break;
+        if (res.statusCode == 409) {
+          nextNo++;
+          orderNumber = 'HH-$nextNo';
+          continue;
+        }
+        break;
+      }
+      if (res == null || res.statusCode >= 300) {
+        lastError = 'order ${res?.statusCode} ${utf8.decode(res?.bodyBytes ?? const <int>[])}';
         return null;
       }
       final row = (jsonDecode(utf8.decode(res.bodyBytes)) as List).first as Map<String, dynamic>;
