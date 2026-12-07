@@ -86,10 +86,10 @@ const cats = <Cat>[
   Cat('ألبان ومنتجاتها', 'assets/products/milk.jpg'),
   Cat('بقالة وجاف', 'assets/products/rice.jpg'),
   Cat('لحوم ودواجن', 'assets/products/meat.jpg'),
-  Cat('منظفات', 'assets/products/detergent.jpg'),
+  Cat('منظفات', 'assets/products/cleaning2.jpg'),
   Cat('مشروبات', 'assets/products/juice.jpg'),
   Cat('مخبوزات', 'assets/products/bread.jpg'),
-  Cat('مستلزمات منزلية', 'assets/products/water.jpg'),
+  Cat('مستلزمات منزلية', 'assets/products/household2.jpg'),
 ];
 
 const products = <Product>[
@@ -109,7 +109,7 @@ const products = <Product>[
   Product(id: 'p14', name: 'زيت عباد الشمس', cat: 'بقالة وجاف', img: 'assets/products/oil.jpg', price: 95, oldPrice: 120, unit: 'لتر', desc: 'زيت عباد الشمس نقي، مناسب للقلي والطبخ.'),
   Product(id: 'p15', name: 'مياه معدنية', cat: 'مشروبات', img: 'assets/products/water.jpg', price: 8, unit: 'عبوة', desc: 'مياه معدنية ١.٥ لتر.'),
   Product(id: 'p16', name: 'عصير برتقال', cat: 'مشروبات', img: 'assets/products/juice.jpg', price: 35, oldPrice: 40, unit: 'لتر', desc: 'عصير برتقال طبيعي بدون سكر مضاف.'),
-  Product(id: 'p17', name: 'منظف متعدد الاستخدام', cat: 'منظفات', img: 'assets/products/detergent.jpg', price: 42, oldPrice: 50, unit: 'عبوة', desc: 'منظف للأرضيات والأسطح، رائحة نفاذة ويدوم.'),
+  Product(id: 'p17', name: 'منظف متعدد الاستخدام', cat: 'منظفات', img: 'assets/products/cleaning2.jpg', price: 42, oldPrice: 50, unit: 'عبوة', desc: 'منظف للأرضيات والأسطح، رائحة نفاذة ويدوم.'),
   Product(id: 'p18', name: 'عيش بلدي', cat: 'مخبوزات', img: 'assets/products/bread.jpg', price: 12, unit: 'ربطة', desc: 'عيش بلدي طازج من الفرن كل يوم.'),
 ];
 
