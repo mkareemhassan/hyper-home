@@ -1098,7 +1098,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   flex: 2,
                   child: PrimaryBtn(
                     step == 2 ? 'تأكيد الطلب' : 'متابعة',
-                    onTap: () {
+                    onTap: () async {
                       if (step == 0 && app.location == null) {
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                           content: Text('حدد موقعك على الخريطة الأول',
