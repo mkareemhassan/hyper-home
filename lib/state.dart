@@ -282,15 +282,32 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void applyCoupon(String code) {
+  /// الكود بيتحقق منه على السيرفر — التطبيق مابقاش بيعرف الكوبونات من نفسه.
+  String? couponError;
+  bool couponBusy = false;
+
+  Future<void> applyCouponServer(String code) async {
     final c = code.trim().toUpperCase();
-    coupon = c;
-    if (c == 'HYPER10') {
-      discount = (subtotal * 0.10).round();
-    } else if (c == 'WELCOME25') {
-      discount = subtotal >= 100 ? 25 : 0;
-    } else {
+    if (c.isEmpty) {
+      coupon = '';
       discount = 0;
+      couponError = 'اكتب كود الأول';
+      notifyListeners();
+      return;
+    }
+    couponBusy = true;
+    couponError = null;
+    notifyListeners();
+    final r = await remote.couponCheck(c, subtotal);
+    couponBusy = false;
+    if (r != null && r['ok'] == true) {
+      coupon = (r['code'] ?? c).toString();
+      discount = ((r['discount'] as num?) ?? 0).round();
+      couponError = null;
+    } else {
+      coupon = '';
+      discount = 0;
+      couponError = (r?['error'] ?? 'مقدرتش أتأكد من الكود، جرب تاني').toString();
     }
     notifyListeners();
   }
@@ -324,15 +341,20 @@ class AppState extends ChangeNotifier {
       );
       authApi.save(account!);
     }
+    final usedCoupon = coupon;
+    final usedDiscount = discount;
     cart.clear();
     discount = 0;
     coupon = '';
+    couponError = null;
     notifyListeners();
     // الطلب بيتبعت للسيرفر الحقيقي؛ لو فشل بنقول للعميل بدل ما نكدب عليه
     final saved = await remote.pushOrder(o,
         customerName: customerName ?? name,
         phone: customerPhone ?? phone,
-        address: address);
+        address: address,
+        couponCode: usedCoupon,
+        discount: usedDiscount);
     o.savedToServer = saved != null;
     // بنعرض للعميل نفس الرقم اللي على السيرفر، مش رقم محلي ممكن يتصادم معاه.
     final serverNo = int.tryParse(RegExp(r'\d+').stringMatch(saved ?? '') ?? '');

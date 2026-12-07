@@ -112,7 +112,8 @@ class Remote {
   }
 
   /// بيسجّل الطلب في قاعدة البيانات. بيرجع رقم الطلب الحقيقي أو null لو فشل.
-  Future<String?> pushOrder(Order o, {String? customerName, String? phone, String? address}) async {
+  Future<String?> pushOrder(Order o,
+      {String? customerName, String? phone, String? address, String? couponCode, int discount = 0}) async {
     try {
       // رقم الطلب بيتولد من السيرفر مش من عدّاد الموبايل: الترقيم المحلي كان
       // بيصطدم بأرقام موجودة، فالسيرفر بيرفض الطلب والطلب يفضل على الجهاز بس.
@@ -151,10 +152,12 @@ class Remote {
         'customer_phone': (phone == null || phone.isEmpty) ? '01000000000' : phone,
         'address': (address == null || address.isEmpty) ? 'بني سويف' : address,
         'payment_method': app.payment,
-        'subtotal': o.total,
+        'subtotal': o.total + discount,
         'delivery_fee': 0,
+        'discount': discount,
         'total': o.total,
         'status': 'pending',
+        if (couponCode != null && couponCode.isNotEmpty) 'coupon_code': couponCode,
       };
       http.Response? res;
       for (var attempt = 0; attempt < 8; attempt++) {
@@ -177,6 +180,11 @@ class Remote {
       }
       final row = (jsonDecode(utf8.decode(res.bodyBytes)) as List).first as Map<String, dynamic>;
       final id = (row['id'] ?? '').toString();
+
+      // الكوبون بيتحسب مرة واحدة على السيرفر بعد نجاح الطلب.
+      if (couponCode != null && couponCode.isNotEmpty) {
+        await rpc('coupon_use', {'p_code': couponCode});
+      }
 
       // لو العميل داخل بحسابه، الطلب بيتبع حسابه. الزائر ما بيربطش طلبه بأي حساب.
       final tok = customerApi.token;
@@ -358,6 +366,28 @@ class Remote {
     }
     return null;
   }
+
+  /// التحقق من كود خصم على السيرفر.
+  Future<Map<String, dynamic>?> couponCheck(String code, int subtotal) async {
+    final r = await rpc('coupon_check', {'p_code': code, 'p_subtotal': subtotal});
+    return r is Map ? r.cast<String, dynamic>() : null;
+  }
+
+  /// كوبونات الداشبورد
+  Future<List<Map<String, dynamic>>?> adminCoupons() async {
+    final r = await rpc('admin_coupons', const {});
+    if (r is Map && r['ok'] == true) {
+      return ((r['coupons'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    }
+    return null;
+  }
+
+  Future<Map<String, dynamic>?> adminSaveCoupon(Map<String, dynamic> args) async {
+    final r = await rpc('admin_save_coupon', args);
+    return r is Map ? r.cast<String, dynamic>() : null;
+  }
+
+  Future<void> adminDeleteCoupon(String id) => rpc('admin_delete_coupon', {'p_id': id});
 
   /// رفع صورة منتج على مخزن الصور ويرجّع الرابط العام اللي التطبيق بيعرضه.
   Future<String?> uploadProductImage(List<int> bytes, String filename) async {
