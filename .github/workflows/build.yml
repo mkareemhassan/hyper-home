@@ -49,6 +49,11 @@ jobs:
           open(p, 'w', encoding='utf-8').write(s)
           PY
 
+      - name: Apply launcher icons
+        run: |
+          mkdir -p android/app/src/main/res
+          cp -r android_icons/. android/app/src/main/res/
+
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter build apk --release --split-per-abi
