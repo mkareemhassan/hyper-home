@@ -52,7 +52,7 @@ jobs:
               '        }',
               '    }',
           ]) + '\n'
-          if 'signingConfigs' not in s:
+          if 'create("release")' not in s:
               s = s.replace('android {', 'android {' + '\n' + block, 1)
           s = s.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
           s = s.replace('signingConfig signingConfigs.debug', 'signingConfig signingConfigs.release')
