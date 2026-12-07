@@ -212,6 +212,84 @@ class Remote {
     } catch (_) {}
   }
 
+
+  // ===================== لوحة التحكم =====================
+
+  Future<Map<String, dynamic>?> adminLoad() async {
+    try {
+      final catRes = await http
+          .get(Uri.parse('$supaUrl/rest/v1/categories?select=name,image&order=sort_order.asc'), headers: _headers)
+          .timeout(_timeout);
+      final proRes = await http
+          .get(
+              Uri.parse('$supaUrl/rest/v1/products?select=id,code,name,price,old_price,unit,description,image,stock,is_active,categories(name)&order=code.asc'),
+              headers: _headers)
+          .timeout(_timeout);
+      final couRes = await http
+          .get(Uri.parse('$supaUrl/rest/v1/couriers?select=id,name,phone,status&order=created_at.asc'), headers: _headers)
+          .timeout(_timeout);
+      final ordRes = await http
+          .get(
+              Uri.parse('$supaUrl/rest/v1/orders?select=order_number,customer_name,customer_phone,address,created_at,total,status,order_items(quantity)&order=created_at.desc&limit=100'),
+              headers: _headers)
+          .timeout(_timeout);
+      if (catRes.statusCode != 200 || proRes.statusCode != 200 || ordRes.statusCode != 200) {
+        lastError = 'admin ${catRes.statusCode}/${proRes.statusCode}/${ordRes.statusCode}';
+        return null;
+      }
+      return {
+        'categories': jsonDecode(utf8.decode(catRes.bodyBytes)),
+        'products': jsonDecode(utf8.decode(proRes.bodyBytes)),
+        'couriers': couRes.statusCode == 200 ? jsonDecode(utf8.decode(couRes.bodyBytes)) : [],
+        'orders': jsonDecode(utf8.decode(ordRes.bodyBytes)),
+      };
+    } catch (e) {
+      lastError = e.toString();
+      return null;
+    }
+  }
+
+  Future<bool> _write(String path, {String method = 'POST', Object? body, String prefer = 'return=minimal'}) async {
+    try {
+      final uri = Uri.parse('$supaUrl/rest/v1/$path');
+      final h = {..._headers, 'Prefer': prefer};
+      http.Response res;
+      if (method == 'POST') {
+        res = await http.post(uri, headers: h, body: jsonEncode(body)).timeout(_timeout);
+      } else if (method == 'PATCH') {
+        res = await http.patch(uri, headers: h, body: jsonEncode(body)).timeout(_timeout);
+      } else {
+        res = await http.delete(uri, headers: h).timeout(_timeout);
+      }
+      if (res.statusCode >= 300) {
+        lastError = '$path ${res.statusCode} ${utf8.decode(res.bodyBytes)}';
+        return false;
+      }
+      return true;
+    } catch (e) {
+      lastError = e.toString();
+      return false;
+    }
+  }
+
+  Future<bool> saveProductRow({String? code, required Map<String, dynamic> row}) async {
+    if (code == null || code.isEmpty) return _write('products', body: row);
+    return _write('products?code=eq.${Uri.encodeComponent(code)}', method: 'PATCH', body: row);
+  }
+
+  Future<bool> deleteProductRow(String code) => _write('products?code=eq.${Uri.encodeComponent(code)}', method: 'DELETE');
+
+  Future<bool> addCategoryRow(String name, String image) =>
+      _write('categories', body: {'name': name, 'image': image});
+
+  Future<bool> deleteCategoryRow(String name) =>
+      _write('categories?name=eq.${Uri.encodeComponent(name)}', method: 'DELETE');
+
+  Future<bool> saveCourierRow({String? id, required Map<String, dynamic> row}) async {
+    if (id == null || id.isEmpty) return _write('couriers', body: row);
+    return _write('couriers?id=eq.$id', method: 'PATCH', body: row);
+  }
+
   static String arStatus(String s) {
     switch (s) {
       case 'delivered':

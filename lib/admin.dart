@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'data.dart';
+import 'remote.dart';
 import 'store.dart';
 import 'widgets.dart';
 
@@ -73,6 +74,9 @@ class ACourier {
 class AdminState extends ChangeNotifier {
   bool logged = false;
   String? loginError;
+  /// هل الشاشة بتعرض بيانات السيرفر الحقيقية؟
+  bool live = false;
+  String? syncError;
 
   final List<AProduct> items = [];
   final List<Cat> categories = [];
@@ -98,6 +102,128 @@ class AdminState extends ChangeNotifier {
       ACourier(name: 'حسن علي', phone: '0122 555 6677', vehicle: 'سيارة - ٧٧٨١', orders: 0, online: false),
       ACourier(name: 'إسلام رجب', phone: '0106 777 8899', vehicle: 'موتوسيكل - ٥٥٤٣', orders: 2),
     ]);
+  }
+
+  static String _fmtTime(DateTime d) {
+    final now = DateTime.now();
+    final local = d.toLocal();
+    String hm() {
+      final h = local.hour % 12 == 0 ? 12 : local.hour % 12;
+      final mm = local.minute.toString().padLeft(2, '0');
+      return '$h:$mm ${local.hour < 12 ? 'ص' : 'م'}';
+    }
+
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(local.year, local.month, local.day);
+    final diff = today.difference(day).inDays;
+    if (diff == 0) return 'اليوم ${hm()}';
+    if (diff == 1) return 'أمس ${hm()}';
+    return '${local.day}/${local.month} ${hm()}';
+  }
+
+  static int _noOf(String orderNumber) =>
+      int.tryParse(RegExp(r'\d+').stringMatch(orderNumber) ?? '') ?? 0;
+
+  /// يقرأ كل حاجة من السيرفر. لو فشل، بيسيب الديمو زي ما هو.
+  Future<void> loadServer() async {
+    final d = await remote.adminLoad();
+    if (d == null) {
+      live = false;
+      syncError = remote.lastError;
+      notifyListeners();
+      return;
+    }
+    try {
+      final catRows = (d['categories'] as List).cast<Map<String, dynamic>>();
+      final proRows = (d['products'] as List).cast<Map<String, dynamic>>();
+      final couRows = (d['couriers'] as List).cast<Map<String, dynamic>>();
+      final ordRows = (d['orders'] as List).cast<Map<String, dynamic>>();
+
+      categories
+        ..clear()
+        ..addAll(catRows.map((c) => Cat((c['name'] ?? '').toString(), (c['image'] ?? '').toString())));
+
+      items.clear();
+      for (final p in proRows) {
+        final rel = p['categories'];
+        items.add(AProduct(
+          id: (p['code'] ?? '').toString(),
+          name: (p['name'] ?? '').toString(),
+          cat: rel is Map ? (rel['name'] ?? '').toString() : '',
+          img: (p['image'] ?? '').toString(),
+          unit: (p['unit'] ?? '').toString(),
+          price: ((p['price'] as num?) ?? 0).round(),
+          stock: ((p['stock'] as num?) ?? 0) > 0,
+        ));
+      }
+
+      couriers.clear();
+      for (final c in couRows) {
+        couriers.add(ACourier(
+          name: (c['name'] ?? '').toString(),
+          phone: (c['phone'] ?? '').toString(),
+          vehicle: '',
+          orders: 0,
+          online: (c['status'] ?? '') == 'available',
+        ));
+      }
+
+      orders.clear();
+      for (final o in ordRows) {
+        final its = (o['order_items'] as List?) ?? const [];
+        final count = its.fold<int>(0, (a, e) => a + (((e as Map)['quantity'] as num?) ?? 0).toInt());
+        final created = DateTime.tryParse((o['created_at'] ?? '').toString()) ?? DateTime.now();
+        orders.add(AOrder(
+          no: _noOf((o['order_number'] ?? '').toString()),
+          customer: (o['customer_name'] ?? '').toString(),
+          phone: (o['customer_phone'] ?? '').toString(),
+          time: _fmtTime(created),
+          total: ((o['total'] as num?) ?? 0).round(),
+          items: count,
+          status: _arFromDb((o['status'] ?? '').toString()),
+        ));
+      }
+      live = true;
+      syncError = null;
+    } catch (e) {
+      live = false;
+      syncError = e.toString();
+    }
+    notifyListeners();
+  }
+
+  static String _arFromDb(String s) {
+    switch (s) {
+      case 'delivered':
+        return 'تم التسليم';
+      case 'cancelled':
+        return 'ملغي';
+      case 'preparing':
+        return 'جاري التحضير';
+      case 'on_the_way':
+        return 'مع المندوب';
+      case 'confirmed':
+        return 'جاري التحضير';
+      default:
+        return 'جديد';
+    }
+  }
+
+  static String _dbFromAr(String s) {
+    switch (s) {
+      case 'جاري التحضير':
+        return 'preparing';
+      case 'مع المندوب':
+        return 'on_the_way';
+      case 'في الطريق':
+        return 'on_the_way';
+      case 'تم التسليم':
+        return 'delivered';
+      case 'ملغي':
+        return 'cancelled';
+      default:
+        return 'pending';
+    }
   }
 
   void login(String email, String pass) {
@@ -126,6 +252,7 @@ class AdminState extends ChangeNotifier {
   void setStatus(AOrder o, String s) {
     o.status = s;
     ordersApi.setStatus(o.no, s);
+    if (live) remote.setStatus(o.no, s);
     notifyListeners();
   }
 
@@ -135,24 +262,41 @@ class AdminState extends ChangeNotifier {
   }
 
   void saveProduct(AProduct p, {bool isNew = false}) {
-    if (isNew) {
-      items.insert(0, p);
+    if (isNew) items.insert(0, p);
+    if (live) {
+      final row = {
+        'name': p.name,
+        'price': p.price,
+        'unit': p.unit,
+        'description': '',
+        'image': p.img,
+        'stock': p.stock ? 25 : 0,
+        'is_active': true,
+      };
+      if (isNew) {
+        remote.saveProductRow(row: row);
+      } else {
+        remote.saveProductRow(code: p.id, row: row);
+      }
     }
     notifyListeners();
   }
 
   void deleteProduct(AProduct p) {
     items.remove(p);
+    if (live) remote.deleteProductRow(p.id);
     notifyListeners();
   }
 
   void addCategory(String name, String img) {
     categories.add(Cat(name, img));
+    if (live) remote.addCategoryRow(name, img);
     notifyListeners();
   }
 
   void deleteCategory(Cat c) {
     categories.remove(c);
+    if (live) remote.deleteCategoryRow(c.name);
     notifyListeners();
   }
 
@@ -322,6 +466,13 @@ class AdminHome extends StatefulWidget {
 
 class _AdminHomeState extends State<AdminHome> {
   int section = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // البيانات الحقيقية من السيرفر؛ لو فشل يفضل الديمو
+    admin.loadServer();
+  }
   static const names = ['الطلبات', 'المنتجات', 'الأقسام', 'المناديب'];
   static const icons = [Icons.receipt_long_outlined, Icons.inventory_2_outlined, Icons.category_outlined, Icons.delivery_dining_outlined];
 
