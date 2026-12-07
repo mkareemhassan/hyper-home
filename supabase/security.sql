@@ -240,3 +240,110 @@ create policy admin_all_orders on public.orders for all to authenticated using (
 create policy admin_all_order_items on public.order_items for all to authenticated using (public.is_owner()) with check (public.is_owner());
 create policy admin_all_osh on public.order_status_history for all to authenticated using (public.is_owner()) with check (public.is_owner());
 notify pgrst, 'reload schema';
+
+
+-- ============================================================
+-- (د) نفس الحماية على باقي دوال المشرف (اتنفذت على الحي ٧ ديسمبر)
+-- ============================================================
+CREATE OR REPLACE FUNCTION public.admin_set_courier_password(p_courier_id uuid, p_password text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+begin
+  if not public.is_owner() then return false; end if;
+  update couriers set password_hash = crypt(p_password, gen_salt('bf')) where id = p_courier_id;
+  return found;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.admin_save_coupon(p_id uuid, p_code text, p_kind text, p_value numeric, p_min_order numeric, p_expires_at timestamp with time zone, p_usage_limit integer, p_active boolean)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare v_id uuid;
+begin
+  if not public.is_owner() then return json_build_object('ok', false, 'error', 'not_admin'); end if;
+  if length(trim(coalesce(p_code, ''))) < 2 then
+    return json_build_object('ok', false, 'error', 'اكتب كود من حرفين على الأقل');
+  end if;
+  if coalesce(p_value, 0) <= 0 then
+    return json_build_object('ok', false, 'error', 'قيمة الخصم لازم تكون أكبر من صفر');
+  end if;
+  if p_kind = 'percent' and p_value > 100 then
+    return json_build_object('ok', false, 'error', 'النسبة مش ممكن تزيد عن 100');
+  end if;
+  if exists (select 1 from public.coupons where upper(code) = upper(trim(p_code)) and id <> coalesce(p_id, '00000000-0000-0000-0000-000000000000'::uuid)) then
+    return json_build_object('ok', false, 'error', 'الكود ده موجود بالفعل');
+  end if;
+  if p_id is null then
+    insert into public.coupons (code, kind, value, min_order, expires_at, usage_limit, active)
+    values (upper(trim(p_code)), p_kind, p_value, coalesce(p_min_order, 0), p_expires_at, p_usage_limit, coalesce(p_active, true))
+    returning id into v_id;
+  else
+    update public.coupons set code = upper(trim(p_code)), kind = p_kind, value = p_value,
+           min_order = coalesce(p_min_order, 0), expires_at = p_expires_at,
+           usage_limit = p_usage_limit, active = coalesce(p_active, true)
+     where id = p_id returning id into v_id;
+  end if;
+  return json_build_object('ok', true, 'id', v_id);
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.admin_delete_coupon(p_id uuid)
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if not public.is_owner() then return json_build_object('ok', false, 'error', 'not_admin'); end if;
+  delete from public.coupons where id = p_id;
+  return json_build_object('ok', true);
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.admin_coupons()
+ RETURNS json
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if not public.is_owner() then return json_build_object('ok', false, 'error', 'not_admin'); end if;
+  return json_build_object('ok', true, 'coupons', coalesce((
+    select json_agg(json_build_object(
+             'id', c.id, 'code', c.code, 'kind', c.kind, 'value', c.value,
+             'min_order', c.min_order, 'expires_at', c.expires_at,
+             'usage_limit', c.usage_limit, 'used_count', c.used_count, 'active', c.active)
+           order by c.created_at desc) from public.coupons c), '[]'::json));
+end $function$;
+
+create or replace function public.admin_set_order_status(p_order text, p_status text, p_note text default null)
+returns json language plpgsql security definer set search_path = public as $$
+declare oid uuid;
+begin
+  if not public.is_owner() then return json_build_object('ok', false, 'error', 'not_admin'); end if;
+  if auth.role() <> 'authenticated' then return json_build_object('ok', false, 'error', 'not_admin'); end if;
+  if p_status not in ('pending', 'confirmed', 'preparing', 'on_the_way', 'delivered', 'cancelled') then
+    return json_build_object('ok', false, 'error', 'bad_status');
+  end if;
+  update public.orders set status = p_status, updated_at = now() where order_number = p_order returning id into oid;
+  if oid is null then return json_build_object('ok', false, 'error', 'no_order'); end if;
+  insert into public.order_status_history (order_id, status, note)
+  values (oid, p_status, coalesce(p_note, 'تحديث من لوحة التحكم'));
+  return json_build_object('ok', true);
+end $$;
+
+create or replace function public.admin_assign_courier(p_order text, p_courier uuid)
+returns json language plpgsql security definer set search_path = public as $$
+declare oid uuid;
+begin
+  if not public.is_owner() then return json_build_object('ok', false, 'error', 'not_admin'); end if;
+  if auth.role() <> 'authenticated' then return json_build_object('ok', false, 'error', 'not_admin'); end if;
+  update public.orders set courier_id = p_courier, updated_at = now() where order_number = p_order returning id into oid;
+  if oid is null then return json_build_object('ok', false, 'error', 'no_order'); end if;
+  return json_build_object('ok', true);
+end $$;
+
+notify pgrst, 'reload schema';
