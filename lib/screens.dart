@@ -61,31 +61,23 @@ class _HomeScreenState extends State<HomeScreen> {
               gradient: LinearGradient(colors: [Color(0xFF0B2E72), Color(0xFF123E9B)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
             ),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Stack(clipBehavior: Clip.none, children: [
-                const Icon(Icons.notifications_none, color: Colors.white, size: 26),
-                Positioned(
-                  top: -7,
-                  right: -9,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                    decoration: BoxDecoration(color: C.red, borderRadius: BorderRadius.circular(9)),
-                    child: Text('3', style: ts(9, FontWeight.w800, Colors.white)),
-                  ),
-                ),
-              ]),
+              const Icon(Icons.notifications_none, color: Colors.white, size: 26),
               const Spacer(),
-              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Row(children: [
-                  Text('بني سويف', style: ts(14, FontWeight.w800, Colors.white)),
-                  const SizedBox(width: 4),
-                  const Icon(Icons.location_on, color: C.yellow, size: 18),
+              GestureDetector(
+                onTap: () => go(context, const AddressesScreen()),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Row(children: [
+                    Text('بني سويف', style: ts(14, FontWeight.w800, Colors.white)),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.location_on, color: C.yellow, size: 18),
+                  ]),
+                  const SizedBox(height: 3),
+                  Row(children: [
+                    Text('عناوين التوصيل', style: ts(9, FontWeight.w600, Colors.white70)),
+                    const Icon(Icons.keyboard_arrow_down, color: Colors.white70, size: 14),
+                  ]),
                 ]),
-                const SizedBox(height: 3),
-                Row(children: [
-                  Text('تغير المنطقة', style: ts(9, FontWeight.w600, Colors.white70)),
-                  const Icon(Icons.keyboard_arrow_down, color: Colors.white70, size: 14),
-                ]),
-              ]),
+              ),
             ]),
           ),
           Container(
@@ -1816,10 +1808,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _row(Icons.location_on_outlined, 'عناوين التوصيل',
                     app.addresses.isEmpty ? 'بني سويف' : '${app.addresses.length} عنوان',
                     onTap: () => go(context, const AddressesScreen())),
-                _row(Icons.credit_card_outlined, 'طرق الدفع', 'الدفع عند الاستلام'),
-                _row(Icons.notifications_none, 'الإشعارات', '3 جديدة'),
                 _row(Icons.headset_mic_outlined, 'الدعم والمساعدة', ''),
-                _row(Icons.info_outline, 'عن التطبيق', 'v1.1'),
+                _row(Icons.info_outline, 'عن التطبيق', 'v1.1',
+                    onTap: () => showDialog<void>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: Text('هايبر هوم', style: ts(15, FontWeight.w900, C.ink)),
+                            content: Text(
+                              'سوبر ماركت أونلاين في بني سويف.\nتوصيل لكل المناطق، والدفع عند الاستلام.',
+                              style: ts(12.5, FontWeight.w600, C.grey, h: 1.8),
+                            ),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(ctx), child: Text('تمام', style: ts(12, FontWeight.w800, C.blue))),
+                            ],
+                          ),
+                        )),
                 if (app.loggedIn) ...[
                   const SizedBox(height: 16),
                   GestureDetector(

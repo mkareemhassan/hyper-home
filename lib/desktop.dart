@@ -156,12 +156,6 @@ class _DesktopSiteState extends State<DesktopSite> {
                 ),
               ),
               const SizedBox(width: 24),
-              Column(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.favorite_border, size: 22, color: _topNavy),
-                const SizedBox(height: 2),
-                Text('المفضلة', style: ts(10.5, FontWeight.w700, _topNavy)),
-              ]),
-              const SizedBox(width: 24),
               GestureDetector(
                 onTap: () => go(context, const CartScreen()),
                 child: Container(
@@ -278,50 +272,8 @@ class _DesktopSiteState extends State<DesktopSite> {
           Positioned.fill(
             child: Image.asset('assets/banner_final_v2.jpg', fit: BoxFit.cover, alignment: Alignment.center),
           ),
-          Positioned(
-            left: 14,
-            top: 0,
-            bottom: 0,
-            child: Center(child: _arrow(Icons.chevron_left)),
-          ),
-          Positioned(
-            right: 14,
-            top: 0,
-            bottom: 0,
-            child: Center(child: _arrow(Icons.chevron_right)),
-          ),
-          Positioned(
-            bottom: 12,
-            left: 0,
-            right: 0,
-            child: Align(
-              alignment: const Alignment(-0.12, 0),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                for (int i = 0; i < 4; i++)
-                  Container(
-                    width: 8,
-                    height: 8,
-                    margin: const EdgeInsets.symmetric(horizontal: 3.5),
-                    decoration: BoxDecoration(color: i == 0 ? C.yellow : Colors.white, shape: BoxShape.circle),
-                  ),
-              ]),
-            ),
-          ),
         ]),
       ),
-    );
-  }
-
-  Widget _arrow(IconData icon) {
-    return Container(
-      width: 38,
-      height: 38,
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.85),
-        shape: BoxShape.circle,
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.12), blurRadius: 8, offset: const Offset(0, 2))],
-      ),
-      child: Icon(icon, size: 22, color: _topNavy),
     );
   }
 
@@ -388,8 +340,6 @@ class _DesktopSiteState extends State<DesktopSite> {
           ]),
         ),
         const Spacer(),
-        Text('عرض الكل', style: ts(11.5, FontWeight.w700, _topNavy)),
-        const Icon(Icons.chevron_left, size: 18, color: _topNavy),
       ]),
       const SizedBox(height: 10),
       if (q.isNotEmpty && list.isEmpty)
@@ -486,20 +436,6 @@ class _DesktopSiteState extends State<DesktopSite> {
         borderRadius: BorderRadius.circular(14),
       ),
       child: Stack(clipBehavior: Clip.none, children: [
-        Positioned(
-          top: -2,
-          left: -2,
-          child: Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: C.red,
-              shape: BoxShape.circle,
-              boxShadow: [BoxShadow(color: C.red.withOpacity(0.4), blurRadius: 14, offset: const Offset(0, 5))],
-            ),
-            child: const Icon(Icons.alarm_rounded, size: 31, color: Colors.white),
-          ),
-        ),
         Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
         const SizedBox(height: 40),
         Transform.rotate(
@@ -513,16 +449,17 @@ class _DesktopSiteState extends State<DesktopSite> {
             ]),
           ),
         ),
-        const SizedBox(height: 8),
-        Text('لفترة محدودة', style: ts(12, FontWeight.w700, Colors.white70)),
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(color: C.yellow, borderRadius: BorderRadius.circular(9)),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text('تسوق الآن', style: ts(11.5, FontWeight.w900, _topNavy)),
-            const Icon(Icons.chevron_left, size: 16, color: _topNavy),
-          ]),
+        const SizedBox(height: 12),
+        GestureDetector(
+          onTap: () => _to(catsKey),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(color: C.yellow, borderRadius: BorderRadius.circular(9)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text('تسوق الآن', style: ts(11.5, FontWeight.w900, _topNavy)),
+              const Icon(Icons.chevron_left, size: 16, color: _topNavy),
+            ]),
+          ),
         ),
         ]),
       ]),
