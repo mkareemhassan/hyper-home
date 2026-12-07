@@ -31,6 +31,7 @@ class AProduct {
   String img;
   String unit;
   int price;
+  int? oldPrice;
   bool stock;
   AProduct({
     required this.id,
@@ -39,8 +40,14 @@ class AProduct {
     required this.img,
     required this.unit,
     required this.price,
+    this.oldPrice,
     this.stock = true,
   });
+
+  /// نسبة الخصم بتتحسب من السعرين. لو مفيش سعر قديم أو مش أكبر من الجديد، مفيش خصم.
+  int get off => oldPrice == null || oldPrice == 0 || oldPrice! <= price
+      ? 0
+      : (((oldPrice! - price) / oldPrice!) * 100).round();
 }
 
 class AOrder {
@@ -97,7 +104,7 @@ class AdminState extends ChangeNotifier {
 
   AdminState() {
     for (final p in products) {
-      items.add(AProduct(id: p.id, name: p.name, cat: p.cat, img: p.img, unit: p.unit, price: p.price, stock: p.stock));
+      items.add(AProduct(id: p.id, name: p.name, cat: p.cat, img: p.img, unit: p.unit, price: p.price, oldPrice: p.oldPrice, stock: p.stock));
     }
     categories.addAll(cats);
     orders.addAll([
@@ -165,6 +172,7 @@ class AdminState extends ChangeNotifier {
           img: (p['image'] ?? '').toString(),
           unit: (p['unit'] ?? '').toString(),
           price: ((p['price'] as num?) ?? 0).round(),
+          oldPrice: (p['old_price'] as num?)?.round(),
           stock: ((p['stock'] as num?) ?? 0) > 0,
         ));
       }
@@ -312,6 +320,7 @@ class AdminState extends ChangeNotifier {
       final row = {
         'name': p.name,
         'price': p.price,
+        'old_price': p.oldPrice,
         'unit': p.unit,
         'description': '',
         'image': p.img,
@@ -994,6 +1003,7 @@ class _AdminHomeState extends State<AdminHome> {
     final isNew = p == null;
     final name = TextEditingController(text: p?.name ?? '');
     final price = TextEditingController(text: p == null ? '' : '${p.price}');
+    final oldP = TextEditingController(text: p?.oldPrice == null ? '' : '${p!.oldPrice}');
     final unit = TextEditingController(text: p?.unit ?? 'كيلو');
     final img = TextEditingController(text: p?.img ?? 'assets/products/tomato.jpg');
     var cat = p?.cat ?? presetCat ?? (admin.categories.isEmpty ? 'خضار وفاكهة' : admin.categories.first.name);
@@ -1014,10 +1024,15 @@ class _AdminHomeState extends State<AdminHome> {
                 _formField('اسم المنتج', name),
                 const SizedBox(height: 12),
                 Row(children: [
-                  Expanded(child: _formField('السعر (ج.م)', price, number: true)),
+                  Expanded(child: _formField('السعر قبل الخصم (ج.م)', oldP, number: true)),
                   const SizedBox(width: 10),
-                  Expanded(child: _formField('الوحدة', unit)),
+                  Expanded(child: _formField('السعر بعد الخصم (ج.م)', price, number: true)),
                 ]),
+                const SizedBox(height: 6),
+                Text('لو مليت السعرين، نسبة الخصم بتتحسب لوحدها. لو سبت الأول فاضي مفيش خصم.',
+                    style: ts(10.5, FontWeight.w600, C.grey)),
+                const SizedBox(height: 12),
+                _formField('الوحدة', unit),
                 const SizedBox(height: 12),
                 Text('القسم', style: ts(11.5, FontWeight.w700, C.ink)),
                 const SizedBox(height: 6),
@@ -1053,6 +1068,8 @@ class _AdminHomeState extends State<AdminHome> {
                     child: GestureDetector(
                       onTap: () {
                         final pr = int.tryParse(price.text.trim()) ?? 0;
+                        final oldRaw = int.tryParse(oldP.text.trim()) ?? 0;
+                        final old = oldRaw > pr && pr > 0 ? oldRaw : null;
                         if (name.text.trim().isEmpty || pr <= 0) return;
                         if (isNew) {
                           admin.saveProduct(
@@ -1063,6 +1080,7 @@ class _AdminHomeState extends State<AdminHome> {
                               img: img.text.trim(),
                               unit: unit.text.trim(),
                               price: pr,
+                              oldPrice: old,
                               stock: stock,
                             ),
                             isNew: true,
@@ -1070,6 +1088,7 @@ class _AdminHomeState extends State<AdminHome> {
                         } else {
                           p!.name = name.text.trim();
                           p.price = pr;
+                          p.oldPrice = old;
                           p.cat = cat;
                           p.unit = unit.text.trim();
                           p.img = img.text.trim();
