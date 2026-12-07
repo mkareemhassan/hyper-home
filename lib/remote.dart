@@ -248,7 +248,8 @@ class RemoteOrdersApi implements OrdersApi {
   @override
   Future<Map<int, String>> statuses() async {
     final m = await r.statuses();
-    return m.isEmpty ? _local.statuses() : m;
+    if (m.isEmpty) return _local.statuses();
+    return m;
   }
 
   @override
