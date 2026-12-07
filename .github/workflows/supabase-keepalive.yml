@@ -1,0 +1,28 @@
+# بيحافظ على مشروع Supabase فاضي مايتقفلش بسبب قلة الاستخدام.
+# قراءة بس: بيقرأ صف واحد من جدول الأقسام، مش بيكتب ومش بياخد من الكوتة.
+name: supabase-keepalive
+
+on:
+  schedule:
+    - cron: '0 6,18 * * *'   # مرتين في اليوم، ٦ الصبح و٦ بالليل UTC
+  workflow_dispatch: {}       # تقدر تشغله بإيدك من تبويب Actions
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase (read-only)
+        run: |
+          set -e
+          URL="https://mujqnofywwaixqsqviky.supabase.co/rest/v1/categories?select=name&limit=1"
+          KEY="sb_publishable_Tf_lEmduv2xcwQByAA0d1Q_czc6qcsN"
+          CODE=$(curl -s -o /tmp/out.json -w '%{http_code}' -H "apikey: $KEY" "$URL")
+          echo "HTTP $CODE"
+          cat /tmp/out.json
+          {
+            echo "### Supabase keep-alive"
+            echo ""
+            echo "- time: $(date -u '+%Y-%m-%d %H:%M UTC')"
+            echo "- status: HTTP $CODE"
+          } >> "$GITHUB_STEP_SUMMARY"
+          test "$CODE" = "200"
