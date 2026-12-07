@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'data.dart';
 import 'remote.dart';
@@ -575,11 +576,24 @@ class AdminHome extends StatefulWidget {
 class _AdminHomeState extends State<AdminHome> {
   int section = 0;
 
+  /// تحديث تلقائي كل ١٥ ثانية: الطلب الجديد يظهر لصاحب المتجر من غير ما يعمل ريفريش.
+  Timer? _poll;
+
   @override
   void initState() {
     super.initState();
     // البيانات الحقيقية من السيرفر؛ لو فشل يفضل الديمو
     admin.loadServer();
+    _poll = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (!admin.logged) return;
+      admin.loadServer();
+    });
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
   }
   static const names = ['الطلبات', 'المنتجات', 'الأقسام', 'المناديب'];
   static const icons = [Icons.receipt_long_outlined, Icons.inventory_2_outlined, Icons.category_outlined, Icons.delivery_dining_outlined];
