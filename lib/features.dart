@@ -103,7 +103,7 @@ class _CouponBoxState extends State<CouponBox> {
             Expanded(child: Field(hint: 'اكتب كود الخصم', controller: c)),
             const SizedBox(width: 8),
             GestureDetector(
-              onTap: () => app.applyCoupon(c.text),
+              onTap: app.couponBusy ? null : () => app.applyCouponServer(c.text),
               child: Container(
                 height: 48,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -116,9 +116,9 @@ class _CouponBoxState extends State<CouponBox> {
             const SizedBox(height: 8),
             Text('تم تطبيق ${app.coupon} — وفرت ${app.discount} ج.م',
                 style: ts(10, FontWeight.w700, const Color(0xFF1E9E5A))),
-          ] else if (app.coupon.isNotEmpty) ...[
+          ] else if (app.couponError != null) ...[
             const SizedBox(height: 8),
-            Text('الكود مش صحيح أو مش منطبق على السلة دي', style: ts(10, FontWeight.w700, C.red)),
+            Text(app.couponError!, style: ts(10, FontWeight.w700, C.red)),
           ],
         ]),
       ),
@@ -190,7 +190,7 @@ class CouponsScreen extends StatelessWidget {
                       ),
                       GestureDetector(
                         onTap: () {
-                          app.applyCoupon(c.code);
+                          app.applyCouponServer(c.code);
                           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                             content: Text('تم تطبيق ${c.code} على السلة', style: ts(12, FontWeight.w700, Colors.white)),
                             behavior: SnackBarBehavior.floating,

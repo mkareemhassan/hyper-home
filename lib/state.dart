@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'auth.dart';
+import 'customer.dart';
 import 'data.dart';
 import 'remote.dart';
 import 'store.dart';
@@ -21,6 +22,8 @@ class Order {
   bool savedToServer = false;
   final List<CartLine> lines;
   final DateTime placedAt;
+  /// عدد المنتجات جاي من السيرفر (سجل الطلبات) لما السطور المحلية مش موجودة.
+  final int? serverCount;
   Order({
     required this.no,
     required this.date,
@@ -28,9 +31,10 @@ class Order {
     required this.status,
     required this.lines,
     this.phone = '',
+    this.serverCount,
     DateTime? placedAt,
   }) : placedAt = placedAt ?? DateTime.now();
-  int get count => lines.fold(0, (a, l) => a + l.qty);
+  int get count => serverCount ?? lines.fold(0, (a, l) => a + l.qty);
 }
 
 class AppState extends ChangeNotifier {
@@ -65,10 +69,131 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// طلبات الحساب من السيرفر (عشان «طلباتي» تفضل موجودة بعد إعادة تحميل الصفحة).
+  final List<Order> serverOrders = [];
+  /// عناوين التوصيل المحفوظة على السيرفر.
+  final List<CustomerAddress> addresses = [];
+  bool serverOrdersLoaded = false;
+
   Future<void> initAuth() async {
     account = await authApi.session();
+    await _restoreCustomer();
     await loadOrders();
     notifyListeners();
+  }
+
+  /// لو فيه جلسة عميل محفوظة على الجهاز، بنجيب الاسم والطلبات والعناوين من السيرفر.
+  Future<void> _restoreCustomer() async {
+    final tok = await customerApi.restore();
+    if ((tok ?? '').isEmpty) return;
+    final me = await customerApi.me();
+    if (me['ok'] != true) return;
+    account = Account(
+      name: (me['name'] ?? '').toString(),
+      phone: (me['phone'] ?? '').toString(),
+      since: account?.since ?? '',
+    );
+    await loadServerOrders();
+    await loadAddresses();
+  }
+
+  Future<void> loadServerOrders() async {
+    if (!loggedIn) return;
+    final rows = await customerApi.orders();
+    serverOrders
+      ..clear()
+      ..addAll(rows.map(_orderFromServer));
+    serverOrdersLoaded = true;
+    notifyListeners();
+  }
+
+  Order _orderFromServer(Map<String, dynamic> r) {
+    final no = int.tryParse(RegExp(r'\d+').stringMatch('${r['order_number']}') ?? '') ?? 0;
+    final at = DateTime.tryParse('${r['created_at']}')?.toLocal() ?? DateTime.now();
+    return Order(
+      no: no,
+      date: _dateLabel(at),
+      total: (r['total'] as num?)?.toInt() ?? 0,
+      status: Remote.arStatus('${r['status']}'),
+      lines: const [],
+      phone: (r['payment_method'] ?? '').toString(),
+      serverCount: (r['items'] as num?)?.toInt() ?? 0,
+      placedAt: at,
+    );
+  }
+
+  static String _dateLabel(DateTime d) {
+    const months = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+    final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    return '${d.day} ${months[d.month - 1]} ${d.year} - $h:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'ص' : 'م'}';
+  }
+
+  Future<void> loadAddresses() async {
+    if (!loggedIn) return;
+    final list = await customerApi.addresses();
+    addresses
+      ..clear()
+      ..addAll(list);
+    final def = addresses.where((a) => a.isDefault).toList();
+    if (def.isNotEmpty) address = def.first.address;
+    notifyListeners();
+  }
+
+  Future<CustomerAddress?> addAddress(String text, {String label = 'المنزل', double? lat, double? lng}) async {
+    final r = await customerApi.addAddress(
+        address: text, label: label, lat: lat, lng: lng, isDefault: addresses.isEmpty);
+    if (r['ok'] != true) return null;
+    await loadAddresses();
+    for (final a in addresses) {
+      if (a.id == '${r['id']}') return a;
+    }
+    return null;
+  }
+
+  Future<void> deleteAddress(String id) async {
+    await customerApi.deleteAddress(id);
+    await loadAddresses();
+  }
+
+  Future<void> setDefaultAddress(String id) async {
+    await customerApi.setDefaultAddress(id);
+    await loadAddresses();
+  }
+
+  /// دخول بحساب على السيرفر. بيرجع رسالة الخطأ لو فشل، أو null لو نجح.
+  Future<String?> signInServer(String phone, String password) async {
+    final r = await customerApi.signIn(phone: phone, password: password);
+    if (r['ok'] != true) return (r['error'] ?? 'مش عارفين ندخلك، جرب تاني').toString();
+    account = Account(
+      name: (r['name'] ?? '').toString(),
+      phone: (r['phone'] ?? '').toString(),
+      since: _todayLabel(),
+    );
+    await loadServerOrders();
+    await loadAddresses();
+    notifyListeners();
+    return null;
+  }
+
+  /// حساب جديد على السيرفر. بيرجع رسالة الخطأ أو null.
+  Future<String?> signUpServer(String name, String phone, String password) async {
+    final r = await customerApi.signUp(name: name, phone: phone, password: password);
+    if (r['ok'] != true) return (r['error'] ?? 'معرفناش نعمل الحساب، جرب تاني').toString();
+    account = Account(
+      name: (r['name'] ?? name).toString(),
+      phone: (r['phone'] ?? phone).toString(),
+      since: _todayLabel(),
+    );
+    await loadServerOrders();
+    await loadAddresses();
+    notifyListeners();
+    return null;
+  }
+
+  static String _todayLabel() {
+    final d = DateTime.now();
+    const months = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+    return '${d.day} ${months[d.month - 1]} ${d.year}';
   }
 
   Future<void> loadOrders() async {
@@ -104,7 +229,11 @@ class AppState extends ChangeNotifier {
 
   Future<void> logout() async {
     await authApi.signOut();
+    await customerApi.signOut();
     account = null;
+    serverOrders.clear();
+    addresses.clear();
+    serverOrdersLoaded = false;
     notifyListeners();
   }
 
@@ -153,15 +282,32 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void applyCoupon(String code) {
+  /// الكود بيتحقق منه على السيرفر — التطبيق مابقاش بيعرف الكوبونات من نفسه.
+  String? couponError;
+  bool couponBusy = false;
+
+  Future<void> applyCouponServer(String code) async {
     final c = code.trim().toUpperCase();
-    coupon = c;
-    if (c == 'HYPER10') {
-      discount = (subtotal * 0.10).round();
-    } else if (c == 'WELCOME25') {
-      discount = subtotal >= 100 ? 25 : 0;
-    } else {
+    if (c.isEmpty) {
+      coupon = '';
       discount = 0;
+      couponError = 'اكتب كود الأول';
+      notifyListeners();
+      return;
+    }
+    couponBusy = true;
+    couponError = null;
+    notifyListeners();
+    final r = await remote.couponCheck(c, subtotal);
+    couponBusy = false;
+    if (r != null && r['ok'] == true) {
+      coupon = (r['code'] ?? c).toString();
+      discount = ((r['discount'] as num?) ?? 0).round();
+      couponError = null;
+    } else {
+      coupon = '';
+      discount = 0;
+      couponError = (r?['error'] ?? 'مقدرتش أتأكد من الكود، جرب تاني').toString();
     }
     notifyListeners();
   }
@@ -195,15 +341,20 @@ class AppState extends ChangeNotifier {
       );
       authApi.save(account!);
     }
+    final usedCoupon = coupon;
+    final usedDiscount = discount;
     cart.clear();
     discount = 0;
     coupon = '';
+    couponError = null;
     notifyListeners();
     // الطلب بيتبعت للسيرفر الحقيقي؛ لو فشل بنقول للعميل بدل ما نكدب عليه
     final saved = await remote.pushOrder(o,
         customerName: customerName ?? name,
         phone: customerPhone ?? phone,
-        address: address);
+        address: address,
+        couponCode: usedCoupon,
+        discount: usedDiscount);
     o.savedToServer = saved != null;
     // بنعرض للعميل نفس الرقم اللي على السيرفر، مش رقم محلي ممكن يتصادم معاه.
     final serverNo = int.tryParse(RegExp(r'\d+').stringMatch(saved ?? '') ?? '');

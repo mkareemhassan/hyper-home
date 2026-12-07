@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'data.dart';
 import 'remote.dart';
 import 'store.dart';
@@ -90,6 +91,38 @@ class ACourier {
   });
 }
 
+/// كود خصم.
+class ACoupon {
+  final String id;
+  String code;
+  String kind; // percent | fixed
+  int value;
+  int minOrder;
+  DateTime? expiresAt;
+  int? usageLimit;
+  int usedCount;
+  bool active;
+  ACoupon({
+    this.id = '',
+    required this.code,
+    this.kind = 'percent',
+    this.value = 0,
+    this.minOrder = 0,
+    this.expiresAt,
+    this.usageLimit,
+    this.usedCount = 0,
+    this.active = true,
+  });
+}
+
+/// حساب عميل مسجل من التطبيق (موبايل + اسم).
+class ACustomer {
+  final String phone;
+  final String name;
+  final DateTime createdAt;
+  ACustomer({required this.phone, required this.name, required this.createdAt});
+}
+
 class AdminState extends ChangeNotifier {
   bool logged = false;
   String? loginError;
@@ -101,6 +134,8 @@ class AdminState extends ChangeNotifier {
   final List<Cat> categories = [];
   final List<AOrder> orders = [];
   final List<ACourier> couriers = [];
+  final List<ACustomer> customers = [];
+  final List<ACoupon> coupons = [];
 
   AdminState() {
     for (final p in products) {
@@ -211,6 +246,32 @@ class AdminState extends ChangeNotifier {
       for (final c in couriers) {
         c.orders = orders.where((o) => o.courier == c.name && _isToday(o)).length;
       }
+      // الكوبونات
+      final coups = await remote.adminCoupons();
+      coupons
+        ..clear()
+        ..addAll((coups ?? const []).map((c) => ACoupon(
+              id: (c['id'] ?? '').toString(),
+              code: (c['code'] ?? '').toString(),
+              kind: (c['kind'] ?? 'percent').toString(),
+              value: ((c['value'] as num?) ?? 0).round(),
+              minOrder: ((c['min_order'] as num?) ?? 0).round(),
+              expiresAt: DateTime.tryParse((c['expires_at'] ?? '').toString())?.toLocal(),
+              usageLimit: (c['usage_limit'] as num?)?.toInt(),
+              usedCount: ((c['used_count'] as num?) ?? 0).toInt(),
+              active: c['active'] == true,
+            )));
+
+      // حسابات العملاء: بتظهر لصاحب المتجر عشان يقدر يساعد اللي نسي كلمة السر.
+      final custRows = await remote.adminCustomers();
+      customers
+        ..clear()
+        ..addAll((custRows ?? const []).map((c) => ACustomer(
+              phone: (c['phone'] ?? '').toString(),
+              name: (c['name'] ?? '').toString(),
+              createdAt: DateTime.tryParse((c['created_at'] ?? '').toString()) ?? DateTime.now(),
+            )));
+
       live = true;
       syncError = null;
     } catch (e) {
@@ -389,6 +450,34 @@ class AdminState extends ChangeNotifier {
     if (live) remote.deleteProductRow(p.id);
     notifyListeners();
   }
+
+  /// حفظ كوبون (جديد أو تعديل). بيرجع نص الخطأ أو null.
+  Future<String?> saveCoupon(ACoupon c) async {
+    final r = await remote.adminSaveCoupon({
+      'p_id': c.id.isEmpty ? null : c.id,
+      'p_code': c.code,
+      'p_kind': c.kind,
+      'p_value': c.value,
+      'p_min_order': c.minOrder,
+      'p_expires_at': c.expiresAt?.toUtc().toIso8601String(),
+      'p_usage_limit': c.usageLimit,
+      'p_active': c.active,
+    });
+    if (r == null) return 'مقدرتش أوصل للسيرفر، جرب تاني';
+    if (r['ok'] != true) return (r['error'] ?? 'حصل خطأ').toString();
+    await loadServer();
+    return null;
+  }
+
+  Future<void> deleteCoupon(ACoupon c) async {
+    await remote.adminDeleteCoupon(c.id);
+    coupons.removeWhere((x) => x.id == c.id);
+    notifyListeners();
+  }
+
+  /// كود استرجاع لعميل نسي كلمة السر: بيتقاله في التليفون،
+  /// وهو اللي بيحط كلمة سر جديدة بنفسه. صاحب المتجر ما بيشوفهاش.
+  Future<Map<String, dynamic>?> issueResetCode(String phone) => remote.adminIssueResetCode(phone);
 
   void addCategory(String name, String img) {
     if (!live) return;
@@ -595,8 +684,8 @@ class _AdminHomeState extends State<AdminHome> {
     _poll?.cancel();
     super.dispose();
   }
-  static const names = ['الطلبات', 'المنتجات', 'الأقسام', 'المناديب'];
-  static const icons = [Icons.receipt_long_outlined, Icons.inventory_2_outlined, Icons.category_outlined, Icons.delivery_dining_outlined];
+  static const names = ['الطلبات', 'المنتجات', 'الأقسام', 'المناديب', 'العملاء', 'الكوبونات'];
+  static const icons = [Icons.receipt_long_outlined, Icons.inventory_2_outlined, Icons.category_outlined, Icons.delivery_dining_outlined, Icons.people_outline, Icons.local_offer_outlined];
 
   @override
   Widget build(BuildContext context) {
@@ -678,6 +767,10 @@ class _AdminHomeState extends State<AdminHome> {
         return _catsPage();
       case 3:
         return _couriersPage();
+      case 4:
+        return _customersPage();
+      case 5:
+        return _couponsPage();
       default:
         return _ordersPage();
     }
@@ -1140,6 +1233,8 @@ class _AdminHomeState extends State<AdminHome> {
     final img = TextEditingController(text: p?.img ?? 'assets/products/tomato.jpg');
     var cat = p?.cat ?? presetCat ?? (admin.categories.isEmpty ? 'خضار وفاكهة' : admin.categories.first.name);
     var stock = p?.stock ?? true;
+    var uploading = false;
+    String? uploadErr;
 
     await showDialog<void>(
       context: context,
@@ -1185,6 +1280,45 @@ class _AdminHomeState extends State<AdminHome> {
                 ),
                 const SizedBox(height: 12),
                 _formField('رابط الصورة (أو مسار أصل)', img),
+                const SizedBox(height: 8),
+                Row(children: [
+                  GestureDetector(
+                    onTap: () async {
+                      final picked = await ImagePicker().pickImage(
+                          source: ImageSource.gallery, imageQuality: 80, maxWidth: 1200);
+                      if (picked == null) return;
+                      final bytes = await picked.readAsBytes();
+                      setLocal(() => uploading = true);
+                      final url = await remote.uploadProductImage(bytes, picked.name);
+                      if (!mounted) return;
+                      setLocal(() => uploading = false);
+                      if (url == null) {
+                        setLocal(() => uploadErr = 'مقدرتش أرفع الصورة، جرب تاني');
+                        return;
+                      }
+                      img.text = url;
+                      setLocal(() => uploadErr = null);
+                    },
+                    child: Container(
+                      height: 38,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEAF1FF),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFC9DBFF)),
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.upload_file_outlined, size: 16, color: C.blue),
+                        const SizedBox(width: 6),
+                        Text(uploading ? 'بيرفع...' : 'ارفع صورة من الجهاز',
+                            style: ts(11.5, FontWeight.w800, C.blue)),
+                      ]),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  if (uploadErr != null)
+                    Expanded(child: Text(uploadErr!, style: ts(10.5, FontWeight.w700, C.red))),
+                ]),
                 const SizedBox(height: 12),
                 Row(children: [
                   PImg(img.text, width: 54, height: 54, radius: BorderRadius.circular(10)),
@@ -1233,6 +1367,322 @@ class _AdminHomeState extends State<AdminHome> {
                         height: 44,
                         decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(11)),
                         child: Center(child: Text(isNew ? 'إضافة المنتج' : 'حفظ التعديل', style: ts(13, FontWeight.w800, Colors.white))),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  GestureDetector(
+                    onTap: () => Navigator.of(ctx).pop(),
+                    child: Container(
+                      height: 44,
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(11), border: Border.all(color: C.line)),
+                      child: Center(child: Text('إلغاء', style: ts(13, FontWeight.w700, C.grey))),
+                    ),
+                  ),
+                ]),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------- العملاء ----------------------------------
+
+  Widget _customersPage() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _pageHead('العملاء', '${admin.customers.length} حساب مسجل · التسجيل برقم الموبايل'),
+      const SizedBox(height: 16),
+      _panel(
+        title: 'حسابات العملاء',
+        child: admin.customers.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: 18),
+                child: Text('مفيش حسابات لسه. أول عميل يعمل حساب من التطبيق هيظهر هنا.',
+                    style: ts(12, FontWeight.w600, C.grey)),
+              )
+            : _tableWrap([
+                _headRow(['الموبايل', 'الاسم', 'تاريخ التسجيل', 'إجراءات'], flexes: [26, 30, 24, 20]),
+                for (final c in admin.customers) _customerRow(c),
+              ]),
+      ),
+    ]);
+  }
+
+  Widget _customerRow(ACustomer c) {
+    final d = c.createdAt.toLocal();
+    final date = '${d.day}/${d.month}/${d.year}';
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+      decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
+      child: Row(children: [
+        Expanded(flex: 26, child: Text(c.phone, style: ts(12.5, FontWeight.w800, C.ink))),
+        Expanded(flex: 30, child: Text(c.name.isEmpty ? '—' : c.name, style: ts(12, FontWeight.w600, C.ink))),
+        Expanded(flex: 24, child: Text(date, style: ts(11.5, FontWeight.w600, C.grey))),
+        Expanded(
+          flex: 20,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: GestureDetector(
+              onTap: () => _resetCodeDialog(c),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF1FF),
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: const Color(0xFFC9DBFF)),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.lock_reset_outlined, size: 14, color: C.blue),
+                  const SizedBox(width: 5),
+                  Text('كود استرجاع', style: ts(10.5, FontWeight.w800, C.blue)),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  /// صاحب المتجر بيطلع كود للعميل اللي نسي كلمة السر ويقوله له في التليفون.
+  /// الكود مرة واحدة، وبينتهي بعد نص ساعة، والعميل هو اللي بيحط كلمة السر.
+  Future<void> _resetCodeDialog(ACustomer c) async {
+    String? err;
+    Map<String, dynamic>? issued;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          child: Container(
+            width: 440,
+            padding: const EdgeInsets.all(20),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('كود استرجاع كلمة السر', style: ts(16, FontWeight.w900, C.ink)),
+              const SizedBox(height: 6),
+              Text('للعميل ${c.name.isEmpty ? c.phone : c.name} — ${c.phone}',
+                  style: ts(11.5, FontWeight.w600, C.grey)),
+              const SizedBox(height: 14),
+              if (issued == null)
+                Text('اضغط الزرار وهنطلع كود من ٦ أرقام. قوله للعميل في التليفون، وهو بيحط كلمة سر جديدة بنفسه.',
+                    style: ts(11.5, FontWeight.w600, C.ink)),
+              if (issued != null) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEAF1FF),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFC9DBFF)),
+                  ),
+                  child: Center(
+                    child: Text('${issued!['code']}',
+                        style: ts(30, FontWeight.w900, C.blue)),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text('الكود صالح ${issued!['expires_in_minutes'] ?? 30} دقيقة، وبيشتغل مرة واحدة بس. '
+                    'قول الرقم ده للعميل في التليفون، ولو خلص وقته اطلب كود جديد.',
+                    style: ts(11, FontWeight.w600, C.grey)),
+              ],
+              if (err != null) ...[
+                const SizedBox(height: 8),
+                Text(err!, style: ts(11, FontWeight.w700, C.red)),
+              ],
+              const SizedBox(height: 18),
+              Row(children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () async {
+                      final r = await admin.issueResetCode(c.phone);
+                      if (!mounted) return;
+                      if (r == null) {
+                        setLocal(() => err = 'مقدرتش أوصل للسيرفر، جرب تاني');
+                        return;
+                      }
+                      if (r['ok'] != true) {
+                        setLocal(() => err = (r['error'] ?? 'حصل خطأ').toString());
+                        return;
+                      }
+                      setLocal(() {
+                        issued = r;
+                        err = null;
+                      });
+                    },
+                    child: Container(
+                      height: 44,
+                      decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(11)),
+                      child: Center(
+                        child: Text(issued == null ? 'اطلع كود' : 'كود جديد',
+                            style: ts(13, FontWeight.w800, Colors.white)),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                GestureDetector(
+                  onTap: () => Navigator.of(ctx).pop(),
+                  child: Container(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(11), border: Border.all(color: C.line)),
+                    child: Center(child: Text('تم', style: ts(13, FontWeight.w700, C.grey))),
+                  ),
+                ),
+              ]),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------- الكوبونات ----------------------------------
+
+  Widget _couponsPage() {
+    final live = admin.coupons.where((c) => c.active).length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _pageHead('الكوبونات', '$live كوبون شغال من ${admin.coupons.length}',
+          action: 'كوبون جديد', onAction: () => _couponDialog()),
+      const SizedBox(height: 16),
+      _panel(
+        title: 'أكواد الخصم',
+        child: admin.coupons.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: 18),
+                child: Text('مفيش أكواد لسه. اعمل كود وحدد نسبته أو مبلغه.',
+                    style: ts(12, FontWeight.w600, C.grey)),
+              )
+            : _tableWrap([
+                _headRow(['الكود', 'الخصم', 'أقل طلب', 'الاستخدام', 'الحالة', 'إجراءات'],
+                    flexes: [20, 18, 16, 18, 12, 16]),
+                for (final c in admin.coupons) _couponRow(c),
+              ]),
+      ),
+    ]);
+  }
+
+  Widget _couponRow(ACoupon c) {
+    final disc = c.kind == 'percent' ? '${c.value}%' : '${c.value} ج.م';
+    final use = c.usageLimit == null ? '${c.usedCount} / مفتوح' : '${c.usedCount} / ${c.usageLimit}';
+    final expired = c.expiresAt != null && c.expiresAt!.isBefore(DateTime.now());
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+      decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
+      child: Row(children: [
+        Expanded(flex: 20, child: Text(c.code, style: ts(12.5, FontWeight.w900, C.ink))),
+        Expanded(flex: 18, child: Text(disc, style: ts(12, FontWeight.w800, C.blue))),
+        Expanded(flex: 16, child: Text(c.minOrder == 0 ? '—' : '${c.minOrder} ج.م', style: ts(11.5, FontWeight.w600, C.grey))),
+        Expanded(flex: 18, child: Text(use, style: ts(11.5, FontWeight.w600, C.grey))),
+        Expanded(
+          flex: 12,
+          child: Text(expired ? 'منتهي' : (c.active ? 'شغال' : 'موقوف'),
+              style: ts(11, FontWeight.w800, expired ? C.red : (c.active ? const Color(0xFF1E9E5A) : C.grey))),
+        ),
+        Expanded(
+          flex: 16,
+          child: Row(children: [
+            _iconBtn(Icons.edit_outlined, C.blue, () => _couponDialog(c: c)),
+            const SizedBox(width: 8),
+            _iconBtn(Icons.delete_outline, C.red, () => admin.deleteCoupon(c)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Future<void> _couponDialog({ACoupon? c}) async {
+    final isNew = c == null;
+    final code = TextEditingController(text: c?.code ?? '');
+    final value = TextEditingController(text: c == null ? '' : '${c.value}');
+    final minOrder = TextEditingController(text: c == null ? '0' : '${c.minOrder}');
+    final limit = TextEditingController(text: c?.usageLimit == null ? '' : '${c!.usageLimit}');
+    var kind = c?.kind ?? 'percent';
+    var active = c?.active ?? true;
+    String? err;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          child: Container(
+            width: 460,
+            padding: const EdgeInsets.all(20),
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(isNew ? 'كوبون جديد' : 'تعديل كوبون', style: ts(16, FontWeight.w900, C.ink)),
+                const SizedBox(height: 16),
+                _formField('الكود', code),
+                const SizedBox(height: 12),
+                Text('نوع الخصم', style: ts(11.5, FontWeight.w700, C.ink)),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(10), border: Border.all(color: C.line)),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: kind,
+                      isExpanded: true,
+                      items: const [
+                        DropdownMenuItem(value: 'percent', child: Text('نسبة %')),
+                        DropdownMenuItem(value: 'fixed', child: Text('مبلغ ثابت (ج.م)')),
+                      ],
+                      onChanged: (v) => setLocal(() => kind = v ?? 'percent'),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Expanded(child: _formField(kind == 'percent' ? 'النسبة %' : 'المبلغ (ج.م)', value, number: true)),
+                  const SizedBox(width: 10),
+                  Expanded(child: _formField('أقل قيمة طلب', minOrder, number: true)),
+                ]),
+                const SizedBox(height: 12),
+                _formField('أقصى عدد استخدامات (فاضي = مفتوح)', limit, number: true),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Transform.scale(scale: 0.8, child: Switch(value: active, onChanged: (v) => setLocal(() => active = v))),
+                  Text(active ? 'شغال' : 'موقوف', style: ts(11.5, FontWeight.w700, active ? const Color(0xFF1E9E5A) : C.grey)),
+                ]),
+                if (err != null) ...[
+                  const SizedBox(height: 8),
+                  Text(err!, style: ts(11, FontWeight.w700, C.red)),
+                ],
+                const SizedBox(height: 18),
+                Row(children: [
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () async {
+                        final cc = ACoupon(
+                          id: c?.id ?? '',
+                          code: code.text.trim().toUpperCase(),
+                          kind: kind,
+                          value: int.tryParse(value.text.trim()) ?? 0,
+                          minOrder: int.tryParse(minOrder.text.trim()) ?? 0,
+                          expiresAt: c?.expiresAt,
+                          usageLimit: limit.text.trim().isEmpty ? null : int.tryParse(limit.text.trim()),
+                          usedCount: c?.usedCount ?? 0,
+                          active: active,
+                        );
+                        if (cc.code.length < 2 || cc.value <= 0) {
+                          setLocal(() => err = 'اكتب الكود وقيمة الخصم');
+                          return;
+                        }
+                        final e = await admin.saveCoupon(cc);
+                        if (!mounted) return;
+                        if (e != null) {
+                          setLocal(() => err = e);
+                          return;
+                        }
+                        Navigator.of(ctx).pop();
+                        setState(() {});
+                      },
+                      child: Container(
+                        height: 44,
+                        decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(11)),
+                        child: Center(child: Text(isNew ? 'إضافة الكوبون' : 'حفظ التعديل', style: ts(13, FontWeight.w800, Colors.white))),
                       ),
                     ),
                   ),

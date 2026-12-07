@@ -206,6 +206,7 @@ class _DesktopSiteState extends State<DesktopSite> {
       ('الأقسام', Icons.grid_view, () => _to(catsKey)),
       ('العروض والخصومات', Icons.percent, () => _to(offersKey)),
       ('طلباتي', Icons.receipt_long, () => go(context, const OrdersScreen())),
+      ('حسابي', Icons.person_outline, () => go(context, const ProfileScreen())),
       ('عن المتجر', Icons.info_outline, () => _info(context)),
       ('تواصل معنا', Icons.phone_in_talk_outlined, () => _info(context)),
     ];

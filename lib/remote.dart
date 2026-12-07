@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
 
+import 'customer.dart';
 import 'data.dart';
 import 'state.dart';
 import 'store.dart';
@@ -110,7 +112,8 @@ class Remote {
   }
 
   /// بيسجّل الطلب في قاعدة البيانات. بيرجع رقم الطلب الحقيقي أو null لو فشل.
-  Future<String?> pushOrder(Order o, {String? customerName, String? phone, String? address}) async {
+  Future<String?> pushOrder(Order o,
+      {String? customerName, String? phone, String? address, String? couponCode, int discount = 0}) async {
     try {
       // رقم الطلب بيتولد من السيرفر مش من عدّاد الموبايل: الترقيم المحلي كان
       // بيصطدم بأرقام موجودة، فالسيرفر بيرفض الطلب والطلب يفضل على الجهاز بس.
@@ -139,16 +142,22 @@ class Remote {
           'quantity': l.qty,
         });
       }
+      // مفتاح عشوائي للطلب: بيخلّي الحساب يقدر يربط الطلب بيه بس،
+      // فمفيش حد يقدر ياخد طلب غيره بمجرد ما يعرف رقمه.
+      final claimKey = _newClaimKey();
       final body = {
         'order_number': orderNumber,
+        'claim_key': claimKey,
         'customer_name': (customerName == null || customerName.isEmpty) ? 'عميل هايبر هوم' : customerName,
         'customer_phone': (phone == null || phone.isEmpty) ? '01000000000' : phone,
         'address': (address == null || address.isEmpty) ? 'بني سويف' : address,
         'payment_method': app.payment,
-        'subtotal': o.total,
+        'subtotal': o.total + discount,
         'delivery_fee': 0,
+        'discount': discount,
         'total': o.total,
         'status': 'pending',
+        if (couponCode != null && couponCode.isNotEmpty) 'coupon_code': couponCode,
       };
       http.Response? res;
       for (var attempt = 0; attempt < 8; attempt++) {
@@ -171,6 +180,21 @@ class Remote {
       }
       final row = (jsonDecode(utf8.decode(res.bodyBytes)) as List).first as Map<String, dynamic>;
       final id = (row['id'] ?? '').toString();
+
+      // الكوبون بيتحسب مرة واحدة على السيرفر بعد نجاح الطلب.
+      if (couponCode != null && couponCode.isNotEmpty) {
+        await rpc('coupon_use', {'p_code': couponCode});
+      }
+
+      // لو العميل داخل بحسابه، الطلب بيتبع حسابه. الزائر ما بيربطش طلبه بأي حساب.
+      final tok = customerApi.token;
+      if ((tok ?? '').isNotEmpty) {
+        await rpc('customer_claim_order', {
+          'p_token': tok,
+          'p_order_number': orderNumber,
+          'p_claim_key': claimKey,
+        });
+      }
 
       // الأصناف وحالة الطلب
       try {
@@ -334,6 +358,83 @@ class Remote {
   }
 
   /// بينادي دالة على السيرفر (RPC). بيرجع الناتج أو null لو فشل.
+  /// قايمة العملاء المسجلين — للداشبورد.
+  Future<List<Map<String, dynamic>>?> adminCustomers() async {
+    final r = await rpc('admin_customers', const {});
+    if (r is Map && r['ok'] == true) {
+      return ((r['customers'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    }
+    return null;
+  }
+
+  /// التحقق من كود خصم على السيرفر.
+  Future<Map<String, dynamic>?> couponCheck(String code, int subtotal) async {
+    final r = await rpc('coupon_check', {'p_code': code, 'p_subtotal': subtotal});
+    return r is Map ? r.cast<String, dynamic>() : null;
+  }
+
+  /// كوبونات الداشبورد
+  Future<List<Map<String, dynamic>>?> adminCoupons() async {
+    final r = await rpc('admin_coupons', const {});
+    if (r is Map && r['ok'] == true) {
+      return ((r['coupons'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    }
+    return null;
+  }
+
+  Future<Map<String, dynamic>?> adminSaveCoupon(Map<String, dynamic> args) async {
+    final r = await rpc('admin_save_coupon', args);
+    return r is Map ? r.cast<String, dynamic>() : null;
+  }
+
+  Future<void> adminDeleteCoupon(String id) => rpc('admin_delete_coupon', {'p_id': id});
+
+  /// رفع صورة منتج على مخزن الصور ويرجّع الرابط العام اللي التطبيق بيعرضه.
+  Future<String?> uploadProductImage(List<int> bytes, String filename) async {
+    try {
+      final clean = filename.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      final lower = clean.toLowerCase();
+      // نوع المحتوى الصح: بعض المتصفحات بتحتاج image/* عشان تعرض الصورة
+      final mime = lower.endsWith('.png')
+          ? 'image/png'
+          : lower.endsWith('.webp')
+              ? 'image/webp'
+              : 'image/jpeg';
+      final path = 'p-${DateTime.now().millisecondsSinceEpoch}-$clean';
+      final res = await http
+          .post(Uri.parse('$supaUrl/storage/v1/object/products/$path'),
+              headers: {
+                'apikey': supaKey,
+                'Authorization': 'Bearer $supaKey',
+                'Content-Type': mime,
+                'x-upsert': 'true',
+              },
+              body: bytes)
+          .timeout(const Duration(seconds: 30));
+      if (res.statusCode >= 300) {
+        lastError = 'upload ${res.statusCode} ${utf8.decode(res.bodyBytes)}';
+        return null;
+      }
+      return '$supaUrl/storage/v1/object/public/products/$path';
+    } catch (e) {
+      lastError = e.toString();
+      return null;
+    }
+  }
+
+  /// صاحب المتجر بيطلع كود استرجاع للعميل اللي نسي كلمة السر.
+  /// الكود مرة واحدة وبينتهي بعد نص ساعة، وصاحب المتجر ما بيعرفش كلمة السر النهائية.
+  Future<Map<String, dynamic>?> adminIssueResetCode(String phone) async {
+    final r = await rpc('admin_issue_reset_code', {'p_phone': phone});
+    return r is Map ? r.cast<String, dynamic>() : null;
+  }
+
+  static String _newClaimKey() {
+    final rnd = Random.secure();
+    final bytes = List<int>.generate(16, (_) => rnd.nextInt(256));
+    return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  }
+
   Future<dynamic> rpc(String fn, Map<String, dynamic> args) async {
     try {
       final res = await http
