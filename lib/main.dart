@@ -5,6 +5,7 @@ import 'courier.dart';
 import 'splash.dart';
 import 'data.dart';
 import 'screens.dart';
+import 'desktop.dart';
 import 'remote.dart';
 import 'state.dart';
 
@@ -41,7 +42,19 @@ class HyperHomeApp extends StatelessWidget {
         textDirection: TextDirection.rtl,
         child: child ?? const SizedBox.shrink(),
       ),
-      home: const SplashGate(child: Shell()),
+      home: const SplashGate(child: ResponsiveShell()),
+    );
+  }
+}
+
+/// بيختار بين موقع الديسكتوب وشاشات الموبايل حسب عرض الشاشة.
+/// الموبايل زي ما هو بالظبط، والديسكتوب بيبدأ من 1000px.
+class ResponsiveShell extends StatelessWidget {
+  const ResponsiveShell({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) => c.maxWidth >= 1000 ? const DesktopSite() : const Shell(),
     );
   }
 }
