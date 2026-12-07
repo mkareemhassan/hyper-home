@@ -239,6 +239,31 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _weeklyBanner(BuildContext context) {
+    return GestureDetector(
+      onTap: () => go(context, const WeeklyScreen()),
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [C.navy, C.blue2]),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(children: [
+          const Icon(Icons.event_repeat, color: C.yellow, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('اطلب الأساسيات كل أسبوع', style: ts(12, FontWeight.w800, Colors.white)),
+              Text('سلة ثابتة بتوصلك في نفس اليوم', style: ts(9, FontWeight.w500, Colors.white70)),
+            ]),
+          ),
+          const Icon(Icons.chevron_left, color: Colors.white, size: 18),
+        ]),
+      ),
+    );
+  }
+
   Widget _cats(BuildContext context) {
     return SizedBox(
       height: 96,
