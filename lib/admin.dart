@@ -291,10 +291,15 @@ class AdminState extends ChangeNotifier {
 
   int get todayRevenue => orders.where(_isToday).fold(0, (a, o) => a + o.total);
 
+  /// التعديل مقفول طول ما السيرفر مش راد: الشاشة ساعتها بتعرض بيانات وهمية،
+  /// وأي تغيير فيها بيضيع، فبنمنعه بدل ما اللي شغال عليها يفتكر إنه عدل حاجة حقيقية.
+  bool get canEdit => live;
+
   void setStatus(AOrder o, String s) {
+    if (!live) return;
     o.status = s;
     ordersApi.setStatus(o.no, s);
-    if (live) remote.setStatus(o.no, s);
+    remote.setStatus(o.no, s);
     notifyListeners();
   }
 
@@ -305,6 +310,7 @@ class AdminState extends ChangeNotifier {
 
   /// إسناد الطلب لمندوب: بيتسجل على السيرفر وبيتحول الطلب لـ«مع المندوب» في نفس الخطوة.
   void assignCourier(AOrder o, ACourier c) {
+    if (!live) return;
     o.courier = c.name;
     o.status = 'مع المندوب';
     if (live) remote.assignCourier(o.no, c.id);
@@ -354,6 +360,7 @@ class AdminState extends ChangeNotifier {
   }
 
   void saveProduct(AProduct p, {bool isNew = false}) {
+    if (!live) return;
     if (isNew) items.insert(0, p);
     if (live) {
       final row = {
@@ -376,18 +383,21 @@ class AdminState extends ChangeNotifier {
   }
 
   void deleteProduct(AProduct p) {
+    if (!live) return;
     items.remove(p);
     if (live) remote.deleteProductRow(p.id);
     notifyListeners();
   }
 
   void addCategory(String name, String img) {
+    if (!live) return;
     categories.add(Cat(name, img));
     if (live) remote.addCategoryRow(name, img);
     notifyListeners();
   }
 
   void deleteCategory(Cat c) {
+    if (!live) return;
     categories.remove(c);
     if (live) remote.deleteCategoryRow(c.name);
     notifyListeners();
@@ -396,6 +406,7 @@ class AdminState extends ChangeNotifier {
   int countOf(String cat) => items.where((p) => p.cat == cat).length;
 
   void toggleCourier(ACourier c, bool v) {
+    if (!live) return;
     c.online = v;
     // التبديل كان بيلون الشاشة بس. دلوقتي بيتحفظ على السيرفر فعلًا.
     if (live && c.id.isNotEmpty) {
@@ -585,17 +596,63 @@ class _AdminHomeState extends State<AdminHome> {
               if (wide) {
                 return Row(children: [
                   _side(),
-                  Expanded(child: SingleChildScrollView(padding: const EdgeInsets.all(22), child: _page())),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(22),
+                      child: Column(children: [if (!admin.live) _offlineBanner(), _page()]),
+                    ),
+                  ),
                 ]);
               }
               return Column(children: [
                 _mobileTop(),
-                Expanded(child: SingleChildScrollView(padding: const EdgeInsets.all(14), child: _page())),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(children: [if (!admin.live) _offlineBanner(), _page()]),
+                  ),
+                ),
               ]);
             }),
           ),
         );
       },
+    );
+  }
+
+  /// شريط أحمر واضح أول ما السيرفر مايردّش: البيانات وهمية والتعديل مقفول.
+  Widget _offlineBanner() {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: C.red.withOpacity(0.10),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: C.red.withOpacity(0.45)),
+      ),
+      child: Row(children: [
+        const Icon(Icons.cloud_off_outlined, size: 20, color: C.red),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('البيانات دي مش حقيقية — السيرفر مش راد',
+                style: ts(13, FontWeight.w900, C.red)),
+            const SizedBox(height: 3),
+            Text('اللي على الشاشة بيانات وهمية للعرض بس، وأي تعديل متوقف لحد ما الاتصال يرجع.',
+                style: ts(11, FontWeight.w600, C.ink)),
+          ]),
+        ),
+        const SizedBox(width: 10),
+        GestureDetector(
+          onTap: () => admin.loadServer(),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(color: C.red, borderRadius: BorderRadius.circular(9)),
+            child: Text('إعادة المحاولة', style: ts(11.5, FontWeight.w800, Colors.white)),
+          ),
+        ),
+      ]),
     );
   }
 
@@ -642,15 +699,37 @@ class _AdminHomeState extends State<AdminHome> {
         Container(
           margin: const EdgeInsets.all(14),
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: Colors.white.withOpacity(0.08), borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(
+            color: admin.live ? Colors.white.withOpacity(0.08) : C.red.withOpacity(0.22),
+            borderRadius: BorderRadius.circular(12),
+            border: admin.live ? null : Border.all(color: C.red.withOpacity(0.6)),
+          ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              const Icon(Icons.info_outline, size: 15, color: C.yellow),
+              Icon(admin.live ? Icons.cloud_done_outlined : Icons.cloud_off_outlined,
+                  size: 15, color: admin.live ? C.green : Colors.white),
               const SizedBox(width: 6),
-              Text('نسخة تجريبية', style: ts(12, FontWeight.w800, C.yellow)),
+              Text(admin.live ? 'متصل بالسيرفر' : 'السيرفر مش راد',
+                  style: ts(12, FontWeight.w800, admin.live ? C.green : Colors.white)),
             ]),
             const SizedBox(height: 4),
-            Text('البيانات وهمية ومش متصلة بسيرفر.', style: ts(10.5, FontWeight.w500, Colors.white70)),
+            Text(
+              admin.live
+                  ? 'البيانات حقيقية وبتتسجل على السيرفر.'
+                  : 'البيانات اللي على الشاشة وهمية مش حقيقية، والتعديل متوقف لحد ما الاتصال يرجع.',
+              style: ts(10.5, FontWeight.w600, admin.live ? Colors.white70 : Colors.white),
+            ),
+            if (!admin.live) ...[
+              const SizedBox(height: 8),
+              GestureDetector(
+                onTap: () => admin.loadServer(),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+                  child: Center(child: Text('إعادة المحاولة', style: ts(11, FontWeight.w800, C.ink))),
+                ),
+              ),
+            ],
           ]),
         ),
         GestureDetector(
