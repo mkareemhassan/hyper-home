@@ -363,13 +363,20 @@ class Remote {
   Future<String?> uploadProductImage(List<int> bytes, String filename) async {
     try {
       final clean = filename.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      final lower = clean.toLowerCase();
+      // نوع المحتوى الصح: بعض المتصفحات بتحتاج image/* عشان تعرض الصورة
+      final mime = lower.endsWith('.png')
+          ? 'image/png'
+          : lower.endsWith('.webp')
+              ? 'image/webp'
+              : 'image/jpeg';
       final path = 'p-${DateTime.now().millisecondsSinceEpoch}-$clean';
       final res = await http
           .post(Uri.parse('$supaUrl/storage/v1/object/products/$path'),
               headers: {
                 'apikey': supaKey,
                 'Authorization': 'Bearer $supaKey',
-                'Content-Type': 'application/octet-stream',
+                'Content-Type': mime,
                 'x-upsert': 'true',
               },
               body: bytes)
