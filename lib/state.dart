@@ -20,6 +20,8 @@ class Order {
   String status;
   /// هل الطلب اتسجل في السيرفر فعلاً؟ (لو لأ، الشاشة بتقول للعميل)
   bool savedToServer = false;
+  /// كود استلام الطلب: بيثبت إن اللي بيقرأ موقع المندوب هو صاحب الطلب.
+  String? claimKey;
   final List<CartLine> lines;
   final DateTime placedAt;
   /// عدد المنتجات جاي من السيرفر (سجل الطلبات) لما السطور المحلية مش موجودة.
@@ -356,9 +358,13 @@ class AppState extends ChangeNotifier {
         couponCode: usedCoupon,
         discount: usedDiscount);
     o.savedToServer = saved != null;
+    o.claimKey = remote.lastClaimKey;
     // بنعرض للعميل نفس الرقم اللي على السيرفر، مش رقم محلي ممكن يتصادم معاه.
     final serverNo = int.tryParse(RegExp(r'\d+').stringMatch(saved ?? '') ?? '');
     if (saved != null && serverNo != null) o.no = serverNo;
+    if (o.claimKey != null) {
+      await remote.rememberClaim(o.no, o.claimKey!);
+    }
     notifyListeners();
     return o;
   }

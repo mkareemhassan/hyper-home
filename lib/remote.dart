@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'customer.dart';
 import 'data.dart';
@@ -145,6 +146,7 @@ class Remote {
       // مفتاح عشوائي للطلب: بيخلّي الحساب يقدر يربط الطلب بيه بس،
       // فمفيش حد يقدر ياخد طلب غيره بمجرد ما يعرف رقمه.
       final claimKey = _newClaimKey();
+      lastClaimKey = claimKey;
       final body = {
         'order_number': orderNumber,
         'claim_key': claimKey,
@@ -427,6 +429,54 @@ class Remote {
   Future<Map<String, dynamic>?> adminIssueResetCode(String phone) async {
     final r = await rpc('admin_issue_reset_code', {'p_phone': phone});
     return r is Map ? r.cast<String, dynamic>() : null;
+  }
+
+  /// كود استلام آخر طلب اتعمل من الجهاز ده.
+  String? lastClaimKey;
+
+  /// أكواد استلام الطلبات محفوظة على الجهاز: بيفضل معاه بعد إعادة تحميل الصفحة،
+  /// ومحتاجها عشان يقرأ موقع المندوب على طلبه هو بس.
+  static const _claimsKey = 'order_claim_keys';
+
+  Future<void> rememberClaim(int no, String key) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final raw = p.getString(_claimsKey) ?? '{}';
+      final map = (jsonDecode(raw) as Map).cast<String, dynamic>();
+      map['$no'] = key;
+      await p.setString(_claimsKey, jsonEncode(map));
+    } catch (_) {}
+  }
+
+  Future<String?> claimFor(int no) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final raw = p.getString(_claimsKey) ?? '{}';
+      final map = (jsonDecode(raw) as Map).cast<String, dynamic>();
+      final v = map['$no'];
+      return v is String && v.isNotEmpty ? v : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// آخر موقع للمندوب على الطلب. بيرجع null لو مفيش موقع حي (لسه ما شاركش،
+  /// أو آخر تحديث قديم، أو الطلب مش بتاع العميل ده).
+  Future<Map<String, dynamic>?> livePosition(int no) async {
+    try {
+      final claim = await claimFor(no);
+      final tok = customerApi.token;
+      final key = (claim != null && claim.isNotEmpty)
+          ? claim
+          : ((tok != null && tok.isNotEmpty) ? tok : null);
+      final r = await rpc('order_position', {'p_order': 'HH-$no', 'p_key': key});
+      if (r is Map && r['ok'] == true && r['live'] == true) {
+        return r.cast<String, dynamic>();
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 
   static String _newClaimKey() {

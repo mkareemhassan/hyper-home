@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'data.dart';
+import 'map_config.dart';
+import 'remote.dart';
 import 'state.dart';
 import 'store.dart';
 import 'widgets.dart';
@@ -362,6 +366,10 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
   bool _polling = false;
   bool _delivered = false;
 
+  /// آخر موقع للمندوب على الخريطة (بيجي من السيرفر لما المندوب يبقى في الطريق).
+  Map<String, dynamic>? _pos;
+  final MapController _mapCtl = MapController();
+
   Future<TrackingInfo> _load() =>
       trackingApi.track(widget.order.no, widget.order.placedAt, _delivered);
 
@@ -383,14 +391,34 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
     }
   }
 
+  /// موقع المندوب الحي: بيتقرأ بنفس دورة التحديث (١٥ ثانية).
+  Future<void> _loadPos() async {
+    if (_delivered) return;
+    final p = await remote.livePosition(widget.order.no);
+    if (!mounted) return;
+    if (p == null) {
+      if (_pos != null) setState(() => _pos = null);
+      return;
+    }
+    setState(() => _pos = p);
+    // الخريطة بتتحرك مع المندوب لو اتحرك
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        _mapCtl.move(LatLng((p['lat'] as num).toDouble(), (p['lng'] as num).toDouble()), _mapCtl.camera.zoom);
+      } catch (_) {}
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     _delivered = widget.order.status == 'تم التوصيل';
     f = _load();
+    _loadPos();
     _poll = Timer.periodic(const Duration(seconds: 15), (_) {
       if (_delivered) return;
       _refresh();
+      _loadPos();
     });
   }
 
@@ -476,7 +504,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                   ]),
                 ),
                 const SizedBox(height: 14),
-                _mapBox(),
+                if (_pos != null) _liveMap(_pos!) else _mapBox(),
                 const SizedBox(height: 14),
                 Container(
                   padding: const EdgeInsets.all(14),
@@ -538,6 +566,95 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
           ),
         ),
       ]),
+    );
+  }
+
+  /// خريطة حقيقية (OpenStreetMap) بموقع المندوب آخر مرة شارك فيها.
+  Widget _liveMap(Map<String, dynamic> p) {
+    final lat = (p['lat'] as num).toDouble();
+    final lng = (p['lng'] as num).toDouble();
+    final acc = (p['accuracy'] as num?)?.toDouble();
+    final at = DateTime.tryParse('${p['updated_at']}')?.toLocal();
+    final h = at == null
+        ? ''
+        : '${at.hour % 12 == 0 ? 12 : at.hour % 12}:${at.minute.toString().padLeft(2, '0')} ${at.hour < 12 ? 'ص' : 'م'}';
+    return Container(
+      height: 200,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: C.line),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Stack(children: [
+          FlutterMap(
+            mapController: _mapCtl,
+            options: MapOptions(
+              initialCenter: LatLng(lat, lng),
+              initialZoom: 16,
+              minZoom: MapConfig.minZoom,
+              maxZoom: MapConfig.maxZoom,
+              interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: MapConfig.tileUrlTemplate,
+                userAgentPackageName: MapConfig.userAgent,
+                maxNativeZoom: MapConfig.maxZoom.toInt(),
+              ),
+              MarkerLayer(markers: [
+                Marker(
+                  point: LatLng(lat, lng),
+                  width: 46,
+                  height: 46,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: C.blue,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 3),
+                    ),
+                    child: const Icon(Icons.delivery_dining, size: 22, color: Colors.white),
+                  ),
+                ),
+              ]),
+            ],
+          ),
+          Positioned(
+            top: 8,
+            right: 8,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(color: Colors.white.withOpacity(0.94), borderRadius: BorderRadius.circular(8)),
+              child: Text(
+                h.isEmpty ? 'موقع المندوب دلوقتي' : 'موقع المندوب $h',
+                style: ts(9, FontWeight.w700, C.ink),
+              ),
+            ),
+          ),
+          if (acc != null)
+            Positioned(
+              bottom: 26,
+              right: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: Colors.white.withOpacity(0.9), borderRadius: BorderRadius.circular(6)),
+                child: Text('دقة ${acc.round()} متر', style: ts(8, FontWeight.w600, C.grey)),
+              ),
+            ),
+          Positioned(
+            bottom: 0,
+            left: 0,
+            child: GestureDetector(
+              onTap: () => launchUrl(Uri.parse(MapConfig.attributionUrl), mode: LaunchMode.externalApplication),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                color: Colors.white.withOpacity(0.85),
+                child: Text(MapConfig.attributionText, style: ts(8, FontWeight.w500, C.grey)),
+              ),
+            ),
+          ),
+        ]),
+      ),
     );
   }
 
