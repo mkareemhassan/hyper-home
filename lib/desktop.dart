@@ -115,7 +115,16 @@ class _DesktopSiteState extends State<DesktopSite> {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             child: Row(children: [
-              SizedBox(height: 104, child: Image.asset(Img.logo, fit: BoxFit.contain)),
+              Container(
+                width: 104,
+                height: 104,
+                padding: const EdgeInsets.all(11),
+                decoration: BoxDecoration(
+                  color: _topNavy,
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Image.asset(Img.logo, fit: BoxFit.contain),
+              ),
               const SizedBox(width: 28),
               Expanded(
                 child: Container(
