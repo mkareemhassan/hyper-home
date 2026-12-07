@@ -259,10 +259,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _cats(BuildContext context) {
+    const order = ['منظفات', 'لحوم ودواجن', 'بقالة وجاف', 'ألبان ومنتجاتها', 'خضار وفاكهة'];
     final all = <Widget>[
       _catCard(context, null, 'المزيد', const Icon(Icons.more_horiz, color: C.blue, size: 22),
           () => go(context, const CategoriesScreen())),
-      ...cats.map((c) => _catCard(context, c.img, c.name, null, () => go(context, CategoryScreen(c.name)))),
+      for (final name in order)
+        ...cats.where((c) => c.name == name).map(
+            (c) => _catCard(context, c.img, c.name, null, () => go(context, CategoryScreen(c.name)))),
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
