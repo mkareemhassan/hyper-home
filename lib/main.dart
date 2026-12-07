@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'courier.dart';
 import 'data.dart';
 import 'screens.dart';
 import 'state.dart';
@@ -6,7 +7,11 @@ import 'state.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await app.initAuth();
-  runApp(const HyperHomeApp());
+  // صفحة المندوب على نفس الموقع: /#/courier
+  final frag = Uri.base.fragment.toLowerCase();
+  final q = Uri.base.queryParameters;
+  final isCourier = frag.contains('courier') || q['app'] == 'courier';
+  runApp(isCourier ? const CourierApp() : const HyperHomeApp());
 }
 
 class HyperHomeApp extends StatelessWidget {

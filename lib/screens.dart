@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'data.dart';
 import 'state.dart';
+import 'courier.dart';
 import 'features.dart';
 import 'map_picker.dart';
 import 'store.dart';
@@ -1294,7 +1295,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       animation: app,
       builder: (context, _) {
         var list = app.orders;
-        if (tab == 1) list = list.where((o) => o.status == 'قيد التوصيل').toList();
+        if (tab == 1) list = list.where((o) => o.status != 'تم التوصيل').toList();
         if (tab == 2) list = list.where((o) => o.status == 'تم التوصيل').toList();
         return Scaffold(
           body: Column(children: [
@@ -1339,7 +1340,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 
   Widget _orderCard(Order o) {
-    final pending = o.status == 'قيد التوصيل';
+    final pending = o.status != 'تم التوصيل';
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
@@ -1552,6 +1553,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onTap: () => go(context, const CouponsScreen())),
                 _row(Icons.event_repeat, 'طلبات أسبوعية', 'سلة الأساسيات',
                     onTap: () => go(context, const WeeklyScreen())),
+                _row(Icons.delivery_dining, 'دخول المندوبين', 'لو انت مندوب',
+                    onTap: () => go(context, const CourierPage())),
                 _row(Icons.location_on_outlined, 'عناوين التوصيل', 'بني سويف'),
                 _row(Icons.credit_card_outlined, 'طرق الدفع', 'الدفع عند الاستلام'),
                 _row(Icons.notifications_none, 'الإشعارات', '3 جديدة'),

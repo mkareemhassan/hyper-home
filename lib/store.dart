@@ -114,5 +114,35 @@ class LocalTrackingApi implements TrackingApi {
   }
 }
 
+/// حفظ حالة الطلبات عشان تغيير المندوب يبان في صفحة العميل كمان.
+abstract class OrdersApi {
+  Future<Map<int, String>> statuses();
+  Future<void> setStatus(int no, String status);
+}
+
+class LocalOrdersApi implements OrdersApi {
+  static const _k = 'hh_order_status_v1';
+
+  Future<SharedPreferences> get _sp => SharedPreferences.getInstance();
+
+  @override
+  Future<Map<int, String>> statuses() async {
+    final sp = await _sp;
+    final raw = sp.getString(_k);
+    if (raw == null || raw.isEmpty) return {};
+    final m = jsonDecode(raw) as Map<String, dynamic>;
+    return m.map((k, v) => MapEntry(int.parse(k), v.toString()));
+  }
+
+  @override
+  Future<void> setStatus(int no, String status) async {
+    final m = await statuses();
+    m[no] = status;
+    final sp = await _sp;
+    await sp.setString(_k, jsonEncode(m.map((k, v) => MapEntry(k.toString(), v))));
+  }
+}
+
 WeeklyApi weeklyApi = LocalWeeklyApi();
+OrdersApi ordersApi = LocalOrdersApi();
 TrackingApi trackingApi = LocalTrackingApi();

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'auth.dart';
 import 'data.dart';
+import 'store.dart';
 
 class CartLine {
   final Product p;
@@ -59,6 +60,23 @@ class AppState extends ChangeNotifier {
 
   Future<void> initAuth() async {
     account = await authApi.session();
+    await loadOrders();
+    notifyListeners();
+  }
+
+  Future<void> loadOrders() async {
+    final m = await ordersApi.statuses();
+    for (final o in orders) {
+      final s = m[o.no];
+      if (s != null) o.status = s;
+    }
+  }
+
+  Future<void> setOrderStatus(int no, String status) async {
+    for (final o in orders) {
+      if (o.no == no) o.status = status;
+    }
+    await ordersApi.setStatus(no, status);
     notifyListeners();
   }
 
