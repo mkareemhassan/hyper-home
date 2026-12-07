@@ -285,6 +285,20 @@ class Remote {
   Future<bool> deleteCategoryRow(String name) =>
       _write('categories?name=eq.${Uri.encodeComponent(name)}', method: 'DELETE');
 
+  /// دخول لوحة التحكم بحساب حقيقي على Supabase Auth.
+  Future<bool> adminSignIn(String email, String password) async {
+    try {
+      final r = await http
+          .post(Uri.parse('$supaUrl/auth/v1/token?grant_type=password'),
+              headers: const {'apikey': supaKey, 'Content-Type': 'application/json'},
+              body: jsonEncode({'email': email, 'password': password}))
+          .timeout(_timeout);
+      return r.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> saveCourierRow({String? id, required Map<String, dynamic> row}) async {
     if (id == null || id.isEmpty) return _write('couriers', body: row);
     return _write('couriers?id=eq.$id', method: 'PATCH', body: row);

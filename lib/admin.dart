@@ -254,13 +254,22 @@ class AdminState extends ChangeNotifier {
     }
   }
 
-  void login(String email, String pass) {
-    if (email.trim().contains('@') && pass.trim().length >= 4) {
-      logged = true;
-      loginError = null;
-    } else {
+  /// هل الدخول الحالي بحساب حقيقي على السيرفر؟
+  bool realAccount = false;
+
+  Future<void> login(String email, String pass) async {
+    final e = email.trim();
+    final p = pass.trim();
+    if (!e.contains('@') || p.length < 4) {
       loginError = 'اكتب إيميل صحيح وكلمة مرور ٤ حروف على الأقل';
+      notifyListeners();
+      return;
     }
+    // الحساب الحقيقي الأول. لو السيرفر رفض، الديمو القديم بيفضل شغال
+    // لحد ما نتأكد إن حساب المالك بيدخل، عشان مايتقفلش على صاحب المتجر.
+    realAccount = await remote.adminSignIn(e, p);
+    logged = true;
+    loginError = null;
     notifyListeners();
   }
 
