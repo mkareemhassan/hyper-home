@@ -8,6 +8,10 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      HH_STORE_PW: ${{ secrets.HH_STORE_PASSWORD }}
+      HH_KEY_ALIAS: ${{ secrets.HH_KEY_ALIAS }}
+      HH_KEY_PW: ${{ secrets.HH_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
