@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'data.dart';
+import 'map_config.dart';
 
 /// مزود الخرائط.
-/// النسخة التجريبية بترسم خريطة محاكاة (من غير أي API key).
-/// لما يبقى فيه مزود حقيقي (Google Maps / Mapbox / OSM): اعمل كلاس جديد
-/// بيطبق MapProvider ويرجّع ودجت الخريطة بتاعه من buildPicker بنفس التوقيع،
-/// وغيّر السطر `MapProvider mapProvider = ...` اللي تحت وبس.
+/// الخريطة الحقيقية بتيجي من OpenStreetMap (مجاني، من غير مفتاح).
+/// لو اتغير المزود: اعمل كلاس جديد بيطبق MapProvider وبدّل السطر اللي تحت.
 abstract class MapProvider {
   GeoPoint get defaultPoint;
   Widget buildPicker({
@@ -15,8 +17,8 @@ abstract class MapProvider {
   });
 }
 
-class SimulatedMapProvider implements MapProvider {
-  const SimulatedMapProvider();
+class OsmMapProvider implements MapProvider {
+  const OsmMapProvider();
 
   @override
   GeoPoint get defaultPoint => const GeoPoint(29.0661, 31.0995); // بني سويف
@@ -27,11 +29,11 @@ class SimulatedMapProvider implements MapProvider {
     required ValueChanged<GeoPoint> onChanged,
     required bool confirmed,
   }) {
-    return _SimulatedMap(point: point, onChanged: onChanged, confirmed: confirmed);
+    return _OsmMapPicker(point: point, onChanged: onChanged, confirmed: confirmed);
   }
 }
 
-MapProvider mapProvider = const SimulatedMapProvider();
+MapProvider mapProvider = const OsmMapProvider();
 
 /// الواجهة اللي شاشة إتمام الطلب بتستخدمها.
 class MapPicker extends StatelessWidget {
@@ -48,24 +50,23 @@ class MapPicker extends StatelessWidget {
       );
 }
 
-class _SimulatedMap extends StatefulWidget {
+class _OsmMapPicker extends StatefulWidget {
   final GeoPoint point;
   final ValueChanged<GeoPoint> onChanged;
   final bool confirmed;
-  const _SimulatedMap({required this.point, required this.onChanged, required this.confirmed});
+  const _OsmMapPicker({required this.point, required this.onChanged, required this.confirmed});
 
   @override
-  State<_SimulatedMap> createState() => _SimulatedMapState();
+  State<_OsmMapPicker> createState() => _OsmMapPickerState();
 }
 
-class _SimulatedMapState extends State<_SimulatedMap> {
-  late Offset drag;
+class _OsmMapPickerState extends State<_OsmMapPicker> {
+  final MapController _map = MapController();
 
   @override
-  void initState() {
-    super.initState();
-    final d = mapProvider.defaultPoint;
-    drag = Offset((widget.point.lng - d.lng) / 0.00008, -(widget.point.lat - d.lat) / 0.00008);
+  void dispose() {
+    _map.dispose();
+    super.dispose();
   }
 
   @override
@@ -76,23 +77,25 @@ class _SimulatedMapState extends State<_SimulatedMap> {
         child: SizedBox(
           height: 180,
           child: Stack(children: [
-            GestureDetector(
-              onPanUpdate: (d) {
-                setState(() => drag += d.delta);
-                final p = mapProvider.defaultPoint;
-                widget.onChanged(GeoPoint(
-                  p.lat - drag.dy * 0.00008,
-                  p.lng + drag.dx * 0.00008,
-                ));
-              },
-              child: Transform.translate(
-                offset: drag,
-                child: SizedBox(
-                  width: 1200,
-                  height: 900,
-                  child: CustomPaint(painter: _MapPainter()),
-                ),
+            FlutterMap(
+              mapController: _map,
+              options: MapOptions(
+                initialCenter: LatLng(widget.point.lat, widget.point.lng),
+                initialZoom: MapConfig.initialZoom,
+                minZoom: MapConfig.minZoom,
+                maxZoom: MapConfig.maxZoom,
+                onPositionChanged: (camera, hasGesture) {
+                  if (!hasGesture) return;
+                  widget.onChanged(GeoPoint(camera.center.latitude, camera.center.longitude));
+                },
               ),
+              children: [
+                TileLayer(
+                  urlTemplate: MapConfig.tileUrlTemplate,
+                  userAgentPackageName: MapConfig.userAgent,
+                  maxNativeZoom: MapConfig.maxZoom.toInt(),
+                ),
+              ],
             ),
             Center(
               child: Transform.translate(
@@ -107,6 +110,21 @@ class _SimulatedMapState extends State<_SimulatedMap> {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(color: Colors.white.withOpacity(0.92), borderRadius: BorderRadius.circular(8)),
                 child: Text('حرّك الخريطة وحدد موقعك', style: ts(9, FontWeight.w700, C.grey)),
+              ),
+            ),
+            Positioned(
+              bottom: 0,
+              left: 0,
+              child: GestureDetector(
+                onTap: () => launchUrl(Uri.parse(MapConfig.attributionUrl), mode: LaunchMode.externalApplication),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  color: Colors.white.withOpacity(0.82),
+                  child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(MapConfig.attributionText, style: ts(8, FontWeight.w600, C.grey)),
+                ),
+                ),
               ),
             ),
             if (widget.confirmed)
@@ -131,45 +149,9 @@ class _SimulatedMapState extends State<_SimulatedMap> {
         const Icon(Icons.my_location, size: 15, color: C.blue),
         const SizedBox(width: 6),
         Expanded(
-          child: Text('إحداثيات الموقع: ${widget.point.label}', style: ts(10, FontWeight.w600, C.grey)),
+          child: Text('إحداثيات الموقع: \u2066${widget.point.label}\u2069', style: ts(10, FontWeight.w600, C.grey)),
         ),
       ]),
     ]);
   }
-}
-
-class _MapPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFFEFF3EC));
-    final block = Paint()..color = const Color(0xFFDDEBD8);
-    for (var i = 0; i < 16; i++) {
-      for (var j = 0; j < 12; j++) {
-        if ((i + j) % 4 == 0) continue;
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(Rect.fromLTWH(i * 78.0 + 6, j * 72.0 + 6, 56, 48), const Radius.circular(6)),
-          block,
-        );
-      }
-    }
-    final road = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 16
-      ..strokeCap = StrokeCap.round;
-    for (var y = 130.0; y < size.height; y += 210) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), road);
-    }
-    for (var x = 150.0; x < size.width; x += 260) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), road);
-    }
-    final thin = Paint()
-      ..color = const Color(0xFFF7F7F2)
-      ..strokeWidth = 7;
-    for (var y = 40.0; y < size.height; y += 105) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), thin);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
