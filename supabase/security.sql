@@ -212,3 +212,31 @@ notify pgrst, 'reload schema';
 -- create policy admin_all_orders on public.orders for all to authenticated using (true) with check (true);
 -- create policy admin_all_order_items on public.order_items for all to authenticated using (true) with check (true);
 -- create policy admin_all_osh on public.order_status_history for all to authenticated using (true) with check (true);
+
+
+-- ============================================================
+-- (ج) حماية دوال المشرف: مالك المتجر بس (اتنفذت على الحي ٧ ديسمبر)
+-- ============================================================
+create or replace function public.is_owner() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(auth.jwt()->>'email','') = 'info@hyperhome-eg.com';
+$$;
+revoke execute on function public.is_owner() from anon, public;
+grant execute on function public.is_owner() to authenticated;
+
+-- admin_customers و admin_issue_reset_code بقى جواهم شرط is_owner()
+-- (شوف النسخة اللي اتنفذت على الحي في ٧ ديسمبر، أو أعد تنفيذ الجسمين بالشرط).
+
+drop policy if exists admin_all_products on public.products;
+drop policy if exists admin_all_categories on public.categories;
+drop policy if exists admin_all_couriers on public.couriers;
+drop policy if exists admin_all_orders on public.orders;
+drop policy if exists admin_all_order_items on public.order_items;
+drop policy if exists admin_all_osh on public.order_status_history;
+create policy admin_all_products on public.products for all to authenticated using (public.is_owner()) with check (public.is_owner());
+create policy admin_all_categories on public.categories for all to authenticated using (public.is_owner()) with check (public.is_owner());
+create policy admin_all_couriers on public.couriers for all to authenticated using (public.is_owner()) with check (public.is_owner());
+create policy admin_all_orders on public.orders for all to authenticated using (public.is_owner()) with check (public.is_owner());
+create policy admin_all_order_items on public.order_items for all to authenticated using (public.is_owner()) with check (public.is_owner());
+create policy admin_all_osh on public.order_status_history for all to authenticated using (public.is_owner()) with check (public.is_owner());
+notify pgrst, 'reload schema';
