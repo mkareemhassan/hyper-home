@@ -27,6 +27,39 @@ jobs:
           cp -r scaffold_tmp/web ./web
           rm -rf scaffold_tmp
 
+      - name: Release signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.HH_KEYSTORE_BASE64 }}
+          HH_STORE_PW: ${{ secrets.HH_STORE_PASSWORD }}
+          HH_KEY_ALIAS: ${{ secrets.HH_KEY_ALIAS }}
+          HH_KEY_PW: ${{ secrets.HH_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "::error::release keystore secret is missing"; exit 1; fi
+          echo "$KEYSTORE_B64" | base64 -d > android/release.jks
+          python3 - <<'PY'
+          import os
+          p = 'android/app/build.gradle.kts'
+          if not os.path.exists(p):
+              p = 'android/app/build.gradle'
+          s = open(p, encoding='utf-8').read()
+          block = '\n'.join([
+              '    signingConfigs {',
+              '        create("release") {',
+              '            storeFile = rootProject.file("release.jks")',
+              '            storePassword = System.getenv("HH_STORE_PW")',
+              '            keyAlias = System.getenv("HH_KEY_ALIAS")',
+              '            keyPassword = System.getenv("HH_KEY_PW")',
+              '        }',
+              '    }',
+          ]) + '\n'
+          if 'signingConfigs' not in s:
+              s = s.replace('android {', 'android {' + '\n' + block, 1)
+          s = s.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
+          s = s.replace('signingConfig signingConfigs.debug', 'signingConfig signingConfigs.release')
+          open(p, 'w', encoding='utf-8').write(s)
+          print('patched release signing in', p)
+          PY
+
       - name: Patch app label and web title
         run: |
           python3 - <<'PY'
