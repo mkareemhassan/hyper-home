@@ -213,7 +213,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 stops: [0.0, 0.62, 1.0],
               ).createShader(rect),
               blendMode: BlendMode.dstIn,
-              child: Image.asset('assets/banner_cart3.jpg', fit: BoxFit.cover, alignment: Alignment.centerLeft),
+              child: Image.asset('assets/banner_cart4.jpg', fit: BoxFit.cover, alignment: Alignment.centerLeft),
             ),
           ),
           Positioned(
