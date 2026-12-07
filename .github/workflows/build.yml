@@ -79,12 +79,20 @@ jobs:
           mkdir -p android/app/src/main/res
           cp -r android_icons/. android/app/src/main/res/
 
+      - name: Read app version
+        run: |
+          v=$(sed -n 's/^version: *//p' pubspec.yaml | head -1)
+          echo "APP_VERSION_NAME=${v%%+*}" >> "$GITHUB_ENV"
+          echo "APP_VERSION_CODE=${v##*+}" >> "$GITHUB_ENV"
+
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - run: flutter build apk --release --split-per-abi
-      - run: flutter build web --release --base-href "/"
-      - name: Copy share image into web build
-        run: cp seo/share.jpg build/web/share.jpg
+      - run: flutter build apk --release --split-per-abi --dart-define=APP_VERSION_CODE=$APP_VERSION_CODE --dart-define=APP_VERSION_NAME=$APP_VERSION_NAME
+      - run: flutter build web --release --base-href "/" --dart-define=APP_VERSION_CODE=$APP_VERSION_CODE --dart-define=APP_VERSION_NAME=$APP_VERSION_NAME
+      - name: Copy share image and version file into web build
+        run: |
+          cp seo/share.jpg build/web/share.jpg
+          cp version.json build/web/version.json
 
       - uses: actions/upload-artifact@v4
         with:

@@ -8,6 +8,7 @@ import 'screens.dart';
 import 'desktop.dart';
 import 'remote.dart';
 import 'state.dart';
+import 'update.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,7 +43,7 @@ class HyperHomeApp extends StatelessWidget {
         textDirection: TextDirection.rtl,
         child: child ?? const SizedBox.shrink(),
       ),
-      home: const SplashGate(child: ResponsiveShell()),
+      home: const UpdateGate(child: SplashGate(child: ResponsiveShell())),
     );
   }
 }
