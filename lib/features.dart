@@ -306,7 +306,7 @@ class _WeeklyScreenState extends State<WeeklyScreen> {
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text(x.name, style: ts(12, FontWeight.w800, C.ink)),
-                            Text('${x.price} ج.م / ${x.unit}', style: ts(10, FontWeight.w500, C.grey)),
+                            Text('${money(x.price)} / ${x.unit}', style: ts(10, FontWeight.w500, C.grey)),
                           ]),
                         ),
                         Switch(

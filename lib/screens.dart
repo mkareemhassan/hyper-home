@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'data.dart';
 import 'state.dart';
 import 'features.dart';
+import 'map_picker.dart';
 import 'store.dart';
 import 'widgets.dart';
 
@@ -388,9 +389,9 @@ class ProductCard extends StatelessWidget {
                 if (p.stock) AddBtn(p) else Text('خلص', style: ts(10, FontWeight.w800, C.red)),
                 const Spacer(),
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${p.price} ج.م', style: ts(14, FontWeight.w800, C.blue)),
+                  Text(money(p.price), style: ts(14, FontWeight.w800, C.blue)),
                   if (p.hasOffer)
-                    Text('${p.oldPrice} ج.م',
+                    Text(money(p.oldPrice!),
                         style: ts(10, FontWeight.w500, C.grey).copyWith(decoration: TextDecoration.lineThrough)),
                 ]),
               ]),
@@ -593,17 +594,17 @@ class _ProductScreenState extends State<ProductScreen> {
                   ]),
                   const SizedBox(height: 14),
                   Row(children: [
-                    Text('${p.price} ج.م', style: ts(24, FontWeight.w900, C.blue)),
+                    Text(money(p.price), style: ts(24, FontWeight.w900, C.blue)),
                     const SizedBox(width: 8),
                     if (p.hasOffer)
-                      Text('${p.oldPrice} ج.م',
+                      Text(money(p.oldPrice!),
                           style: ts(14, FontWeight.w500, C.grey).copyWith(decoration: TextDecoration.lineThrough)),
                     const Spacer(),
                     if (p.hasOffer)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(color: const Color(0xFFFFECEC), borderRadius: BorderRadius.circular(8)),
-                        child: Text('وفر ${p.oldPrice! - p.price} ج.م', style: ts(11, FontWeight.w800, C.red)),
+                        child: Text('وفر ${money(p.oldPrice! - p.price)}', style: ts(11, FontWeight.w800, C.red)),
                       ),
                   ]),
                   const SizedBox(height: 16),
@@ -667,7 +668,7 @@ class _ProductScreenState extends State<ProductScreen> {
             child: Row(children: [
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('الإجمالي', style: ts(10, FontWeight.w600, C.grey)),
-                Text('${p.price * qty} ج.م', style: ts(17, FontWeight.w900, C.ink)),
+                Text(money(p.price * qty), style: ts(17, FontWeight.w900, C.ink)),
               ]),
               const SizedBox(width: 14),
               Expanded(
@@ -704,7 +705,7 @@ class _ProductScreenState extends State<ProductScreen> {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(x.name, style: ts(12, FontWeight.w800, C.ink)),
-            Text('${x.price} ج.م / ${x.unit}', style: ts(10, FontWeight.w500, C.grey)),
+            Text('${money(x.price)} / ${x.unit}', style: ts(10, FontWeight.w500, C.grey)),
           ]),
         ),
         GestureDetector(
@@ -784,10 +785,10 @@ class CartScreen extends StatelessWidget {
                             border: Border.all(color: C.line),
                           ),
                           child: Column(children: [
-                            _row('إجمالي المنتجات', '${app.subtotal} ج.م'),
+                            _row('إجمالي المنتجات', money(app.subtotal)),
                             if (app.discount > 0) ...[
                               const SizedBox(height: 8),
-                              _row('خصم ${app.coupon}', '-${app.discount} ج.م'),
+                              _row('خصم ${app.coupon}', '-${money(app.discount)}'),
                             ],
                             const SizedBox(height: 8),
                             _row('التوصيل', 'مجاناً'),
@@ -798,7 +799,7 @@ class CartScreen extends StatelessWidget {
                             Row(children: [
                               Text('الإجمالي', style: ts(14, FontWeight.w800, C.ink)),
                               const Spacer(),
-                              Text('${app.total} ج.م', style: ts(18, FontWeight.w900, C.blue)),
+                              Text(money(app.total), style: ts(18, FontWeight.w900, C.blue)),
                             ]),
                           ]),
                         ),
@@ -811,8 +812,18 @@ class CartScreen extends StatelessWidget {
                 color: Colors.white,
                 child: SafeArea(
                   top: false,
-                  child: PrimaryBtn('إتمام الطلب', icon: Icons.arrow_back,
-                      onTap: () => go(context, const CheckoutScreen())),
+                  child: GestureDetector(
+                    onTap: () => go(context, const CheckoutScreen()),
+                    child: Container(
+                      height: 54,
+                      decoration: BoxDecoration(color: C.yellow, borderRadius: BorderRadius.circular(14)),
+                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Text('إتمام الطلب', style: ts(15, FontWeight.w900, C.ink)),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.arrow_back, size: 18, color: C.ink),
+                      ]),
+                    ),
+                  ),
                 ),
               ),
           ]),
@@ -870,7 +881,7 @@ class CartScreen extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(l.p.name, style: ts(13, FontWeight.w800, C.ink)),
             const SizedBox(height: 2),
-            Text('${l.p.price} ج.م / ${l.p.unit}', style: ts(11, FontWeight.w500, C.grey)),
+            Text('${money(l.p.price)} / ${l.p.unit}', style: ts(11, FontWeight.w500, C.grey)),
             const SizedBox(height: 8),
             Row(children: [
               QtyStepper(
@@ -879,7 +890,7 @@ class CartScreen extends StatelessWidget {
                 onSub: () => app.dec(l.p.id),
               ),
               const Spacer(),
-              Text('${l.p.price * l.qty} ج.م', style: ts(14, FontWeight.w800, C.blue)),
+              Text(money(l.p.price * l.qty), style: ts(14, FontWeight.w800, C.blue)),
             ]),
           ]),
         ),
@@ -905,6 +916,7 @@ class CheckoutScreen extends StatefulWidget {
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
   int step = 0;
+  GeoPoint? _pending;
   final addr = TextEditingController();
   final nameC = TextEditingController();
   final phoneC = TextEditingController();
@@ -979,6 +991,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   child: PrimaryBtn(
                     step == 2 ? 'تأكيد الطلب' : 'متابعة',
                     onTap: () {
+                      if (step == 0 && app.location == null) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text('حدد موقعك على الخريطة الأول',
+                              style: ts(12, FontWeight.w700, Colors.white)),
+                          behavior: SnackBarBehavior.floating,
+                          backgroundColor: C.ink,
+                        ));
+                        return;
+                      }
                       if (step < 2) {
                         setState(() => step++);
                       } else {
@@ -1066,6 +1087,55 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ]),
       ])),
       const SizedBox(height: 12),
+      _card('موقع التوصيل على الخريطة', Column(children: [
+        MapPicker(
+          initial: _pending ?? app.location ?? mapProvider.defaultPoint,
+          confirmed: app.location != null,
+          onChanged: (p) => setState(() => _pending = p),
+        ),
+        const SizedBox(height: 10),
+        GestureDetector(
+          onTap: () {
+            app.setLocation(_pending ?? app.location ?? mapProvider.defaultPoint);
+            setState(() {});
+          },
+          child: Container(
+            height: 46,
+            decoration: BoxDecoration(
+              color: app.location == null ? C.blue : C.soft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Center(
+              child: Text(
+                app.location == null ? 'تأكيد الموقع ده' : 'تم تأكيد الموقع — اضغط للتحديث',
+                style: ts(12, FontWeight.w800, app.location == null ? Colors.white : C.blue),
+              ),
+            ),
+          ),
+        ),
+        if (app.location == null) ...[
+          const SizedBox(height: 8),
+          Row(children: [
+            const Icon(Icons.error_outline, size: 14, color: C.red),
+            const SizedBox(width: 5),
+            Expanded(
+              child: Text('لازم تحدد موقعك على الخريطة قبل ما تكمل الطلب',
+                  style: ts(10, FontWeight.w700, C.red)),
+            ),
+          ]),
+        ] else ...[
+          const SizedBox(height: 8),
+          Row(children: [
+            const Icon(Icons.check_circle, size: 14, color: Color(0xFF1E9E5A)),
+            const SizedBox(width: 5),
+            Expanded(
+              child: Text('الموقع محفوظ للطلب: ${app.location!.label}',
+                  style: ts(10, FontWeight.w600, C.grey)),
+            ),
+          ]),
+        ],
+      ])),
+      const SizedBox(height: 12),
       _card('وقت التوصيل', Row(children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -1091,14 +1161,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 Text('${l.qty}x', style: ts(12, FontWeight.w800, C.blue)),
                 const SizedBox(width: 6),
                 Expanded(child: Text(l.p.name, style: ts(12, FontWeight.w600, C.ink))),
-                Text('${l.p.price * l.qty} ج.م', style: ts(12, FontWeight.w700, C.ink)),
+                Text(money(l.p.price * l.qty), style: ts(12, FontWeight.w700, C.ink)),
               ]),
             )),
         const Divider(height: 20, color: C.line),
         Row(children: [
           Text('الإجمالي', style: ts(14, FontWeight.w800, C.ink)),
           const Spacer(),
-          Text('${app.total} ج.م', style: ts(17, FontWeight.w900, C.blue)),
+          Text(money(app.total), style: ts(17, FontWeight.w900, C.blue)),
         ]),
       ])),
     ]);
@@ -1138,6 +1208,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         Text(app.name ?? 'عميل', style: ts(13, FontWeight.w800, C.ink)),
         const SizedBox(height: 4),
         Text(addr.text, style: ts(12, FontWeight.w500, C.grey, h: 1.6)),
+        if (app.location != null) ...[
+          const SizedBox(height: 6),
+          Row(children: [
+            const Icon(Icons.location_on, size: 14, color: C.blue),
+            const SizedBox(width: 4),
+            Text('موقع محدد على الخريطة: ${app.location!.label}',
+                style: ts(10, FontWeight.w600, C.blue)),
+          ]),
+        ],
       ])),
       const SizedBox(height: 12),
       _card('الدفع', Text(app.payment == 'cash' ? 'الدفع عند الاستلام' : 'بطاقة / محفظة',
@@ -1150,14 +1229,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 Text('${l.qty}x', style: ts(12, FontWeight.w800, C.blue)),
                 const SizedBox(width: 6),
                 Expanded(child: Text(l.p.name, style: ts(12, FontWeight.w600, C.ink))),
-                Text('${l.p.price * l.qty} ج.م', style: ts(12, FontWeight.w700, C.ink)),
+                Text(money(l.p.price * l.qty), style: ts(12, FontWeight.w700, C.ink)),
               ]),
             )),
         const Divider(height: 20, color: C.line),
         Row(children: [
           Text('الإجمالي', style: ts(14, FontWeight.w800, C.ink)),
           const Spacer(),
-          Text('${app.total} ج.م', style: ts(17, FontWeight.w900, C.blue)),
+          Text(money(app.total), style: ts(17, FontWeight.w900, C.blue)),
         ]),
       ])),
     ]);
@@ -1302,7 +1381,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
           const Spacer(),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${o.count} منتج', style: ts(10, FontWeight.w500, C.grey)),
-            Text('${o.total} ج.م', style: ts(15, FontWeight.w900, C.blue)),
+            Text(money(o.total), style: ts(15, FontWeight.w900, C.blue)),
           ]),
         ]),
         const SizedBox(height: 12),

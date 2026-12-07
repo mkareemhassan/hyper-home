@@ -51,8 +51,8 @@ class _ShellState extends State<Shell> {
           index: tab,
           children: const [
             HomeScreen(),
-            CartScreen(),
             OrdersScreen(),
+            CartScreen(),
             SupportScreen(),
             ProfileScreen(),
           ],
@@ -68,8 +68,8 @@ class _ShellState extends State<Shell> {
               height: 64,
               child: Row(children: [
                 _item(0, Icons.home_outlined, Icons.home, 'الرئيسية'),
-                _item(1, Icons.shopping_cart_outlined, Icons.shopping_cart, 'تسوق الآن', pill: true),
-                _item(2, Icons.receipt_long_outlined, Icons.receipt_long, 'طلباتي'),
+                _item(1, Icons.receipt_long_outlined, Icons.receipt_long, 'طلباتي'),
+                _item(2, Icons.shopping_cart_outlined, Icons.shopping_cart, 'تسوق الآن', pill: true),
                 _item(3, Icons.headset_mic_outlined, Icons.headset_mic, 'الدعم'),
                 _item(4, Icons.person_outline, Icons.person, 'المزيد'),
               ]),

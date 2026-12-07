@@ -21,6 +21,16 @@ class Img {
   static String p(String name) => 'assets/products/$name.jpg';
 }
 
+String money(num v) => '${v.toStringAsFixed(2)} ج.م';
+
+/// نقطة على الخريطة.
+class GeoPoint {
+  final double lat;
+  final double lng;
+  const GeoPoint(this.lat, this.lng);
+  String get label => '${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)}';
+}
+
 TextStyle ts(double size, FontWeight w, Color c, {double? h, double? ls}) => TextStyle(
       fontFamily: 'Cairo',
       fontSize: size,

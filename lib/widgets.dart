@@ -131,10 +131,10 @@ class PriceLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      Text('${p.price} ج.م', style: ts(size, FontWeight.w800, C.blue)),
+      Text(money(p.price), style: ts(size, FontWeight.w800, C.blue)),
       if (p.hasOffer) ...[
         const SizedBox(width: 5),
-        Text('${p.oldPrice} ج.م',
+        Text(money(p.oldPrice!),
             style: ts(size - 3, FontWeight.w500, C.grey).copyWith(decoration: TextDecoration.lineThrough)),
       ],
     ]);

@@ -35,6 +35,7 @@ class AppState extends ChangeNotifier {
   String address = 'بني سويف - مركز بني سويف\nشارع الجمهورية - بجوار المسجد';
   String payment = 'cash';
   int lastNo = 10258;
+  GeoPoint? location;
   String coupon = '';
   int discount = 0;
 
@@ -50,6 +51,11 @@ class AppState extends ChangeNotifier {
   List<CartLine> get lines => cart.values.toList();
 
   int qtyOf(String id) => cart[id]?.qty ?? 0;
+
+  void setLocation(GeoPoint p) {
+    location = p;
+    notifyListeners();
+  }
 
   Future<void> initAuth() async {
     account = await authApi.session();
