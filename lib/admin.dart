@@ -286,7 +286,15 @@ class AdminState extends ChangeNotifier {
     o.courier = c.name;
     o.status = 'مع المندوب';
     if (live) remote.assignCourier(o.no, c.id);
+    // إعادة حساب عدّاد كل مندوب في نفس اللحظة بدل ما يستنى إعادة تحميل الصفحة.
+    _recountCouriers();
     notifyListeners();
+  }
+
+  void _recountCouriers() {
+    for (final c in couriers) {
+      c.orders = orders.where((o) => o.courier == c.name && _isToday(o)).length;
+    }
   }
 
   List<AOrder> courierOrders(ACourier c) => orders.where((o) => o.courier == c.name).toList();
@@ -865,6 +873,11 @@ class _AdminHomeState extends State<AdminHome> {
     final has = (o.courier ?? '').isNotEmpty;
     return PopupMenuButton<String>(
       tooltip: 'إسناد الطلب لمندوب',
+      color: Colors.white,
+      surfaceTintColor: Colors.white,
+      elevation: 10,
+      offset: const Offset(0, 42),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       onSelected: (v) {
         for (final c in admin.couriers) {
           if (c.name == v) {
@@ -874,13 +887,33 @@ class _AdminHomeState extends State<AdminHome> {
         }
       },
       itemBuilder: (context) => [
+        PopupMenuItem<String>(
+          enabled: false,
+          height: 30,
+          child: Text('اختار المندوب', style: ts(10.5, FontWeight.w800, C.grey)),
+        ),
         for (final c in admin.couriers)
           PopupMenuItem(
             value: c.name,
+            height: 48,
             child: Row(children: [
-              Text(c.name, style: ts(12, FontWeight.w700, C.ink)),
-              const SizedBox(width: 8),
-              Text(c.phone, style: ts(10.5, FontWeight.w500, C.grey)),
+              Container(
+                width: 30,
+                height: 30,
+                decoration: const BoxDecoration(color: Color(0xFFEAF1FE), shape: BoxShape.circle),
+                child: Center(
+                  child: Text(c.name.isEmpty ? '؟' : c.name.substring(0, 1),
+                      style: ts(12, FontWeight.w900, C.blue)),
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(c.name, style: ts(12, FontWeight.w800, C.ink)),
+                  Text(c.phone, style: ts(10, FontWeight.w500, C.grey)),
+                ]),
+              ),
+              if (o.courier == c.name) const Icon(Icons.check_circle, size: 16, color: Color(0xFF1FA463)),
             ]),
           ),
       ],
@@ -1232,7 +1265,17 @@ class _AdminHomeState extends State<AdminHome> {
         Row(children: [
           Text('متاح للطلبات', style: ts(11, FontWeight.w600, C.grey)),
           const Spacer(),
-          Transform.scale(scale: 0.8, child: Switch(value: c.online, onChanged: (v) => admin.toggleCourier(c, v))),
+          Transform.scale(
+            scale: 0.8,
+            child: Switch(
+              value: c.online,
+              onChanged: (v) => admin.toggleCourier(c, v),
+              activeTrackColor: const Color(0xFF1FA463),
+              activeColor: Colors.white,
+              inactiveThumbColor: Colors.white,
+              inactiveTrackColor: const Color(0xFFCBD3E1),
+            ),
+          ),
         ]),
         const Divider(height: 14, color: C.line),
         Row(children: [
