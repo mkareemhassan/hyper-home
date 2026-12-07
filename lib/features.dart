@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'data.dart';
@@ -356,10 +357,47 @@ class OrderTrackingScreen extends StatefulWidget {
 class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
   late Future<TrackingInfo> f;
 
+  /// تحديث تلقائي كل ١٥ ثانية: العميل بيسيب الشاشة مفتوحة والطلب بيتحرك.
+  Timer? _poll;
+  bool _polling = false;
+  bool _delivered = false;
+
+  Future<TrackingInfo> _load() =>
+      trackingApi.track(widget.order.no, widget.order.placedAt, _delivered);
+
+  Future<void> _refresh() async {
+    if (_polling) return;
+    _polling = true;
+    try {
+      final t = await _load();
+      if (!mounted) return;
+      if (t.delivered) {
+        _delivered = true;
+        _poll?.cancel();
+      }
+      setState(() => f = Future.value(t));
+    } catch (_) {
+      // الشبكة قطعت: نسيب آخر حالة معروضة ونحاول تاني في الدورة الجاية
+    } finally {
+      _polling = false;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
-    f = trackingApi.track(widget.order.no, widget.order.placedAt, widget.order.status == 'تم التوصيل');
+    _delivered = widget.order.status == 'تم التوصيل';
+    f = _load();
+    _poll = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (_delivered) return;
+      _refresh();
+    });
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
   }
 
   static String _telDigits(String s) => s.replaceAll(RegExp(r'[^0-9+]'), '');
