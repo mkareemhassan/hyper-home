@@ -486,7 +486,7 @@ class ProductCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+              padding: const EdgeInsets.fromLTRB(10, 8, 42, 10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(12, FontWeight.w700, C.ink)),
                 const SizedBox(height: 4),
@@ -501,14 +501,14 @@ class ProductCard extends StatelessWidget {
         if (p.stock)
           Positioned(
             right: 8,
-            bottom: 30,
+            bottom: 10,
             child: GestureDetector(
               onTap: () => app.add(p),
               child: Container(
-                width: 28,
-                height: 28,
+                width: 26,
+                height: 26,
                 decoration: BoxDecoration(color: C.blue, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
-                child: const Icon(Icons.add, size: 16, color: Colors.white),
+                child: const Icon(Icons.add, size: 15, color: Colors.white),
               ),
             ),
           ),
