@@ -1189,9 +1189,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   child: PrimaryBtn(
                     step == 2 ? 'تأكيد الطلب' : 'متابعة',
                     onTap: () async {
+                      // لو العميل عمل حساب من نفس شاشة الطلب، الحقول دي بتفضل فاضية
+                      // فبنرجع لاسم ورقم الحساب بدل ما نوقفه ومايقدرش يكمل.
+                      final nm = nameC.text.trim().isEmpty ? (app.name ?? '').trim() : nameC.text.trim();
+                      final ph = phoneC.text.trim().isEmpty ? (app.phone ?? '').trim() : phoneC.text.trim();
                       if (step == 0) {
-                        final nm = nameC.text.trim();
-                        final ph = phoneC.text.trim();
                         if (nm.isEmpty || ph.isEmpty) {
                           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                             content: Text('اكتب الاسم ورقم الموبايل قبل ما تكمل',
@@ -1216,8 +1218,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       } else {
                         app.address = addr.text;
                         final o = await app.placeOrder(
-                          customerName: nameC.text.trim(),
-                          customerPhone: phoneC.text.trim(),
+                          customerName: nm,
+                          customerPhone: ph,
                         );
                         Navigator.of(context).pushReplacement(
                           MaterialPageRoute(builder: (_) => SuccessScreen(order: o)),
