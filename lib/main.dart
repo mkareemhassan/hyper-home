@@ -70,7 +70,10 @@ class _ShellState extends State<Shell> {
             ProfileScreen(),
           ],
         ),
-        bottomNavigationBar: SizedBox(
+        bottomNavigationBar: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1200),
+            child: SizedBox(
           height: 86,
           child: Stack(
             clipBehavior: Clip.none,
@@ -132,6 +135,8 @@ class _ShellState extends State<Shell> {
                 ),
               ),
             ],
+          ),
+        ),
           ),
         ),
       ),

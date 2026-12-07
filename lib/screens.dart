@@ -187,70 +187,18 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _promo() {
-    // بانر مركّب بالكود: أزرق المتجر + صورة السلة بتمتزج في الأزرق + العنوان في الكود.
-    const bannerBlue = Color(0xFF0A3E9B);
-    return LayoutBuilder(builder: (context, c) {
-      final w = c.maxWidth;
-      final h = w >= 900 ? 300.0 : (w >= 600 ? 240.0 : 182.0);
-      final cartW = w * 0.56;
-      final head = w >= 900 ? 30.0 : (w >= 600 ? 24.0 : 18.0);
-      final pill = w >= 900 ? 17.0 : (w >= 600 ? 15.0 : 12.0);
-      return SizedBox(
+    // البانر النهائي من تصميم كريم: صورة واحدة بنسبة أبعادها (1600×600)،
+    // عرض كامل من غير حواف ولا كارت، والطول بيتبع العرض — مفيش قص بيأكل السلة أو النص.
+    return AspectRatio(
+      aspectRatio: 1600 / 600,
+      child: Image.asset(
+        'assets/banner_final.jpg',
         width: double.infinity,
-        height: h,
-        child: Stack(children: [
-          const Positioned.fill(child: ColoredBox(color: bannerBlue)),
-          Positioned(
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: cartW,
-            child: ShaderMask(
-              shaderCallback: (rect) => const LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [Colors.white, Colors.white, Colors.transparent],
-                stops: [0.0, 0.62, 1.0],
-              ).createShader(rect),
-              blendMode: BlendMode.dstIn,
-              child: Image.asset('assets/banner_cart4.jpg', fit: BoxFit.cover, alignment: Alignment.centerLeft),
-            ),
-          ),
-          Positioned(
-            right: w >= 900 ? 40 : 16,
-            top: 0,
-            bottom: 0,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('كل احتياجاتك', style: ts(head, FontWeight.w900, Colors.white)),
-                Text('في مكان واحد', style: ts(head, FontWeight.w900, Colors.white)),
-                SizedBox(height: h * 0.06),
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: pill * 0.9, vertical: pill * 0.35),
-                  decoration: BoxDecoration(color: C.red, borderRadius: BorderRadius.circular(pill * 0.5)),
-                  child: Text('بأفضل الأسعار', style: ts(pill, FontWeight.w800, Colors.white)),
-                ),
-              ],
-            ),
-          ),
-          Positioned(
-            right: w >= 900 ? 44 : 20,
-            bottom: h * 0.08,
-            child: Row(children: [
-              Container(width: 6, height: 6, decoration: const BoxDecoration(color: C.yellow, shape: BoxShape.circle)),
-              const SizedBox(width: 4),
-              Container(width: 5, height: 5, decoration: BoxDecoration(color: Colors.white.withOpacity(0.75), shape: BoxShape.circle)),
-              const SizedBox(width: 4),
-              Container(width: 5, height: 5, decoration: BoxDecoration(color: Colors.white.withOpacity(0.75), shape: BoxShape.circle)),
-              const SizedBox(width: 4),
-              Container(width: 5, height: 5, decoration: BoxDecoration(color: Colors.white.withOpacity(0.75), shape: BoxShape.circle)),
-            ]),
-          ),
-        ]),
-      );
-    });
+        fit: BoxFit.cover,
+        alignment: Alignment.center,
+        gaplessPlayback: true,
+      ),
+    );
   }
 
   Widget _weeklyBanner(BuildContext context) {
