@@ -52,7 +52,8 @@ class _HomeScreenState extends State<HomeScreen> {
             _round(Icons.shopping_cart_outlined, badge: app.count),
             const Spacer(),
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('التوصيل إلى', style: ts(10, FontWeight.w600, Colors.white70)),
+              Text(app.loggedIn ? 'أهلاً يا ${app.name}' : 'التوصيل إلى',
+                  style: ts(10, FontWeight.w600, Colors.white70)),
               const SizedBox(height: 2),
               Text('بني سويف، مصر', style: ts(13, FontWeight.w800, Colors.white)),
             ]),
@@ -793,16 +794,22 @@ class CheckoutScreen extends StatefulWidget {
 class _CheckoutScreenState extends State<CheckoutScreen> {
   int step = 0;
   final addr = TextEditingController();
+  final nameC = TextEditingController();
+  final phoneC = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     addr.text = app.address;
+    nameC.text = app.name ?? '';
+    phoneC.text = app.phone ?? '';
   }
 
   @override
   void dispose() {
     addr.dispose();
+    nameC.dispose();
+    phoneC.dispose();
     super.dispose();
   }
 
@@ -934,9 +941,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget _addressStep() {
     return Column(children: [
       _card('عنوان التوصيل', Column(children: [
-        Field(hint: 'الاسم', initial: app.name ?? ''),
+        Field(hint: 'الاسم', controller: nameC),
         const SizedBox(height: 10),
-        Field(hint: 'رقم الموبايل', initial: app.phone ?? '', type: TextInputType.phone),
+        Field(hint: 'رقم الموبايل', controller: phoneC, type: TextInputType.phone),
         const SizedBox(height: 10),
         Field(hint: 'العنوان بالتفصيل', controller: addr),
         const SizedBox(height: 12),
@@ -1290,16 +1297,6 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  final nameC = TextEditingController();
-  final phoneC = TextEditingController();
-
-  @override
-  void dispose() {
-    nameC.dispose();
-    phoneC.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -1327,7 +1324,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(app.loggedIn ? 'أهلاً بك ${app.name}' : 'أهلاً بك في هايبر هوم',
+                      Text(app.loggedIn ? 'أهلاً يا ${app.name}' : 'أهلاً بك في هايبر هوم',
                           style: ts(15, FontWeight.w900, Colors.white)),
                       const SizedBox(height: 3),
                       Text(app.loggedIn ? (app.phone ?? '') : 'سجل دخولك لمتابعة طلباتك',
@@ -1351,6 +1348,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 if (!app.loggedIn) _loginCard(),
                 const SizedBox(height: 6),
                 _row(Icons.receipt_long_outlined, 'طلباتي', '${app.orders.length} طلب'),
+                _row(Icons.stars_outlined, 'نقاطي', '${app.points} نقطة'),
                 _row(Icons.location_on_outlined, 'عناوين التوصيل', 'بني سويف'),
                 _row(Icons.credit_card_outlined, 'طرق الدفع', 'الدفع عند الاستلام'),
                 _row(Icons.notifications_none, 'الإشعارات', '3 جديدة'),
@@ -1384,33 +1382,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _loginCard() {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: C.line),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('تسجيل الدخول', style: ts(15, FontWeight.w900, C.ink)),
+        Text('حسابك', style: ts(15, FontWeight.w900, C.ink)),
         const SizedBox(height: 4),
-        Text('بالاسم ورقم الموبايل (نسخة تجريبية بدون كود تحقق)',
-            style: ts(10, FontWeight.w500, C.grey)),
+        Text('سجل دخولك عشان تتابع طلباتك ونقاطك. الطلب نفسه ممكن يتم برقم موبايل بس، من غير حساب.',
+            style: ts(10, FontWeight.w500, C.grey, h: 1.6)),
         const SizedBox(height: 12),
-        Field(hint: 'الاسم', controller: nameC),
-        const SizedBox(height: 10),
-        Field(hint: 'رقم الموبايل', controller: phoneC, type: TextInputType.phone),
-        const SizedBox(height: 12),
-        PrimaryBtn('دخول', onTap: () {
-          if (nameC.text.trim().isEmpty || phoneC.text.trim().isEmpty) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text('اكتب الاسم ورقم الموبايل', style: ts(13, FontWeight.w700, Colors.white)),
-              behavior: SnackBarBehavior.floating,
-              backgroundColor: C.ink,
-            ));
-            return;
-          }
-          app.login(nameC.text.trim(), phoneC.text.trim());
-        }),
+        PrimaryBtn('تسجيل الدخول', icon: Icons.login, onTap: () => go(context, const LoginScreen())),
+        const SizedBox(height: 8),
+        GestureDetector(
+          onTap: () => go(context, const SignupScreen()),
+          child: Container(
+            height: 50,
+            decoration: BoxDecoration(border: Border.all(color: C.line), borderRadius: BorderRadius.circular(14)),
+            child: Center(child: Text('إنشاء حساب جديد', style: ts(14, FontWeight.w800, C.ink))),
+          ),
+        ),
       ]),
     );
   }
@@ -1436,6 +1429,162 @@ class _ProfileScreenState extends State<ProfileScreen> {
         if (sub.isNotEmpty) Text(sub, style: ts(11, FontWeight.w600, C.grey)),
         const SizedBox(width: 4),
         const Icon(Icons.chevron_left, size: 17, color: C.grey),
+      ]),
+    );
+  }
+}
+
+// ============================ تسجيل الدخول / حساب جديد ============================
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final phoneC = TextEditingController();
+  bool busy = false;
+  String? err;
+
+  @override
+  void dispose() {
+    phoneC.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final p = phoneC.text.trim();
+    if (p.length < 8) {
+      setState(() => err = 'اكتب رقم موبايل صحيح');
+      return;
+    }
+    setState(() {
+      busy = true;
+      err = null;
+    });
+    final ok = await app.signIn(p);
+    if (!mounted) return;
+    setState(() => busy = false);
+    if (ok) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() => err = 'مفيش حساب بالرقم ده. اعمل حساب جديد.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Column(children: [
+        const TopBar('تسجيل الدخول'),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.all(16), children: [
+            SizedBox(height: 70, child: Image.asset(Img.logo, fit: BoxFit.contain)),
+            const SizedBox(height: 18),
+            Text('أهلاً بيك تاني', textAlign: TextAlign.center, style: ts(19, FontWeight.w900, C.ink)),
+            const SizedBox(height: 4),
+            Text('اكتب رقم الموبايل اللي سجلت بيه', textAlign: TextAlign.center, style: ts(11, FontWeight.w500, C.grey)),
+            const SizedBox(height: 20),
+            Field(hint: 'رقم الموبايل', controller: phoneC, type: TextInputType.phone),
+            if (err != null) ...[
+              const SizedBox(height: 8),
+              Text(err!, style: ts(11, FontWeight.w700, C.red)),
+            ],
+            const SizedBox(height: 16),
+            PrimaryBtn(busy ? 'لحظة...' : 'دخول', icon: Icons.login, onTap: busy ? null : _submit),
+            const SizedBox(height: 12),
+            Center(
+              child: GestureDetector(
+                onTap: () => go(context, const SignupScreen()),
+                child: Text('مفيش حساب؟ اعمل حساب جديد', style: ts(12, FontWeight.w800, C.blue)),
+              ),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+class SignupScreen extends StatefulWidget {
+  const SignupScreen({super.key});
+  @override
+  State<SignupScreen> createState() => _SignupScreenState();
+}
+
+class _SignupScreenState extends State<SignupScreen> {
+  final nameC = TextEditingController();
+  final phoneC = TextEditingController();
+  bool busy = false;
+  String? err;
+
+  @override
+  void dispose() {
+    nameC.dispose();
+    phoneC.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final n = nameC.text.trim();
+    final p = phoneC.text.trim();
+    if (n.length < 3) {
+      setState(() => err = 'اكتب اسمك');
+      return;
+    }
+    if (p.length < 8) {
+      setState(() => err = 'اكتب رقم موبايل صحيح');
+      return;
+    }
+    setState(() {
+      busy = true;
+      err = null;
+    });
+    await app.signUp(n, p);
+    if (!mounted) return;
+    setState(() => busy = false);
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Column(children: [
+        const TopBar('إنشاء حساب'),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.all(16), children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [C.blue, C.blue2]),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('حساب جديد في هايبر هوم', style: ts(16, FontWeight.w900, Colors.white)),
+                const SizedBox(height: 6),
+                Text('الاسم ورقم الموبايل بس. تقدر تكمل الطلب من غير حساب كمان.',
+                    style: ts(11, FontWeight.w600, Colors.white70, h: 1.6)),
+              ]),
+            ),
+            const SizedBox(height: 16),
+            Text('الاسم', style: ts(12, FontWeight.w800, C.ink)),
+            const SizedBox(height: 6),
+            Field(hint: 'اسمك الكامل', controller: nameC),
+            const SizedBox(height: 14),
+            Text('رقم الموبايل', style: ts(12, FontWeight.w800, C.ink)),
+            const SizedBox(height: 6),
+            Field(hint: '01xxxxxxxxx', controller: phoneC, type: TextInputType.phone),
+            if (err != null) ...[
+              const SizedBox(height: 8),
+              Text(err!, style: ts(11, FontWeight.w700, C.red)),
+            ],
+            const SizedBox(height: 18),
+            PrimaryBtn(busy ? 'لحظة...' : 'إنشاء الحساب', icon: Icons.person_add_alt, onTap: busy ? null : _submit),
+            const SizedBox(height: 10),
+            Text('بالضغط على إنشاء الحساب انت موافق على شروط الاستخدام.',
+                textAlign: TextAlign.center, style: ts(9, FontWeight.w500, C.grey)),
+          ]),
+        ),
       ]),
     );
   }

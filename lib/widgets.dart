@@ -169,7 +169,7 @@ class PrimaryBtn extends StatelessWidget {
           boxShadow: [BoxShadow(color: C.blue.withOpacity(0.28), blurRadius: 16, offset: const Offset(0, 6))],
         ),
         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          if (icon != null) ...[const Icon(icon, color: Colors.white, size: 20), const SizedBox(width: 8)],
+          if (icon != null) ...[Icon(icon, color: Colors.white, size: 20), const SizedBox(width: 8)],
           Text(label, style: ts(15, FontWeight.w800, Colors.white)),
         ]),
       ),

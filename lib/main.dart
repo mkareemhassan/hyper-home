@@ -3,7 +3,11 @@ import 'data.dart';
 import 'screens.dart';
 import 'state.dart';
 
-void main() => runApp(const HyperHomeApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await app.initAuth();
+  runApp(const HyperHomeApp());
+}
 
 class HyperHomeApp extends StatelessWidget {
   const HyperHomeApp({super.key});

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'auth.dart';
 import 'data.dart';
 
 class CartLine {
@@ -11,27 +12,75 @@ class Order {
   final int no;
   final String date;
   final int total;
+  final String phone;
   String status;
   final List<CartLine> lines;
-  Order({required this.no, required this.date, required this.total, required this.status, required this.lines});
+  Order({
+    required this.no,
+    required this.date,
+    required this.total,
+    required this.status,
+    required this.lines,
+    this.phone = '',
+  });
   int get count => lines.fold(0, (a, l) => a + l.qty);
 }
 
 class AppState extends ChangeNotifier {
   final Map<String, CartLine> cart = {};
   final List<Order> orders = [];
-  String? name;
-  String? phone;
+  Account? account;
   String address = 'بني سويف - مركز بني سويف\nشارع الجمهورية - بجوار المسجد';
   String payment = 'cash';
   int lastNo = 10258;
+  String coupon = '';
+  int discount = 0;
 
-  bool get loggedIn => name != null;
+  bool get loggedIn => account != null;
+  String? get name => account?.name;
+  String? get phone => account?.phone;
+  int get points => account?.points ?? 0;
+  String get firstName => (account?.name ?? '').split(' ').first;
+
   int get count => cart.values.fold(0, (a, l) => a + l.qty);
-  int get total => cart.values.fold(0, (a, l) => a + l.p.price * l.qty);
+  int get subtotal => cart.values.fold(0, (a, l) => a + l.p.price * l.qty);
+  int get total => (subtotal - discount).clamp(0, 1 << 30);
   List<CartLine> get lines => cart.values.toList();
 
   int qtyOf(String id) => cart[id]?.qty ?? 0;
+
+  Future<void> initAuth() async {
+    account = await authApi.session();
+    notifyListeners();
+  }
+
+  Future<void> signUp(String n, String p) async {
+    account = await authApi.signUp(name: n, phone: p);
+    notifyListeners();
+  }
+
+  Future<bool> signIn(String p) async {
+    try {
+      account = await authApi.signIn(phone: p);
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> logout() async {
+    await authApi.signOut();
+    account = null;
+    notifyListeners();
+  }
+
+  Future<void> addPoints(int n) async {
+    if (account == null) return;
+    account = account!.copyWith(points: account!.points + n);
+    await authApi.save(account!);
+    notifyListeners();
+  }
 
   void add(Product p, [int q = 1]) {
     final l = cart[p.id];
@@ -66,6 +115,27 @@ class AppState extends ChangeNotifier {
 
   void clear() {
     cart.clear();
+    discount = 0;
+    coupon = '';
+    notifyListeners();
+  }
+
+  void applyCoupon(String code) {
+    final c = code.trim().toUpperCase();
+    coupon = c;
+    if (c == 'HYPER10') {
+      discount = (subtotal * 0.10).round();
+    } else if (c == 'WELCOME25') {
+      discount = subtotal >= 100 ? 25 : 0;
+    } else {
+      discount = 0;
+    }
+    notifyListeners();
+  }
+
+  void clearCoupon() {
+    coupon = '';
+    discount = 0;
     notifyListeners();
   }
 
@@ -77,23 +147,25 @@ class AppState extends ChangeNotifier {
       total: total,
       status: 'قيد التوصيل',
       lines: list,
+      phone: account?.phone ?? '',
     );
     orders.insert(0, o);
+    final earned = (total / 10).floor();
+    if (account != null) {
+      account = account!.copyWith(points: account!.points + earned);
+      authApi.save(account!);
+    }
     cart.clear();
+    discount = 0;
+    coupon = '';
     notifyListeners();
     return o;
   }
 
-  void login(String n, String p) {
-    name = n;
-    phone = p;
-    notifyListeners();
-  }
-
-  void logout() {
-    name = null;
-    phone = null;
-    notifyListeners();
+  void reorder(Order o) {
+    for (final l in o.lines) {
+      add(l.p, l.qty);
+    }
   }
 
   void seed() {
