@@ -604,16 +604,21 @@ class _CategoryScreenState extends State<CategoryScreen> {
           ),
         ),
         Expanded(
-          child: GridView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: list.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: 0.72,
-            ),
-            itemBuilder: (context, i) => ProductCard(list[i]),
+          child: LayoutBuilder(
+            builder: (context, cons) {
+              final cols = (cons.maxWidth / 200).floor().clamp(2, 6);
+              return GridView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: list.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: cols,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 0.72,
+                ),
+                itemBuilder: (context, i) => ProductCard(list[i]),
+              );
+            },
           ),
         ),
       ]),
