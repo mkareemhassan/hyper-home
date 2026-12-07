@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'data.dart';
 import 'state.dart';
+import 'features.dart';
+import 'store.dart';
 import 'widgets.dart';
 
 // ============================ الرئيسية ============================
@@ -25,6 +27,8 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           _header(context),
           _promo(),
+          const ReorderCard(),
+          _weeklyBanner(context),
           _cats(context),
           SectionHead('عروض اليوم', action: 'مشاهدة الكل', onTap: () => go(context, const CategoriesScreen())),
           _offers(context),
@@ -156,6 +160,31 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _weeklyBanner(BuildContext context) {
+    return GestureDetector(
+      onTap: () => go(context, const WeeklyScreen()),
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [C.navy, C.blue2]),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(children: [
+          const Icon(Icons.event_repeat, color: C.yellow, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('اطلب الأساسيات كل أسبوع', style: ts(12, FontWeight.w800, Colors.white)),
+              Text('سلة ثابتة بتوصلك في نفس اليوم', style: ts(9, FontWeight.w500, Colors.white70)),
+            ]),
+          ),
+          const Icon(Icons.chevron_left, color: Colors.white, size: 18),
+        ]),
+      ),
+    );
+  }
+
   Widget _cats(BuildContext context) {
     return SizedBox(
       height: 108,
@@ -277,6 +306,18 @@ class _OfferCard extends StatelessWidget {
               child: Stack(fit: StackFit.expand, children: [
                 Image.asset(p.img, fit: BoxFit.cover),
                 if (p.hasOffer) Positioned(top: 6, right: 6, child: OffBadge(p.off)),
+                if (!p.stock)
+                  Positioned.fill(
+                    child: Container(
+                      color: const Color(0xB8FFFFFF),
+                      alignment: Alignment.center,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(color: C.ink, borderRadius: BorderRadius.circular(8)),
+                        child: Text('غير متوفر', style: ts(10, FontWeight.w800, Colors.white)),
+                      ),
+                    ),
+                  ),
               ]),
             ),
           ),
@@ -287,7 +328,11 @@ class _OfferCard extends StatelessWidget {
               const SizedBox(height: 4),
               PriceLine(p, size: 13),
               const SizedBox(height: 6),
-              Row(children: [AddBtn(p), const Spacer(), Text(p.unit, style: ts(10, FontWeight.w500, C.grey))]),
+              Row(children: [
+                if (p.stock) AddBtn(p) else Text('خلص', style: ts(10, FontWeight.w800, C.red)),
+                const Spacer(),
+                Text(p.unit, style: ts(10, FontWeight.w500, C.grey)),
+              ]),
             ]),
           ),
         ]),
@@ -317,6 +362,18 @@ class ProductCard extends StatelessWidget {
               child: Stack(fit: StackFit.expand, children: [
                 Image.asset(p.img, fit: BoxFit.cover),
                 if (p.hasOffer) Positioned(top: 8, right: 8, child: OffBadge(p.off)),
+                if (!p.stock)
+                  Positioned.fill(
+                    child: Container(
+                      color: const Color(0xB8FFFFFF),
+                      alignment: Alignment.center,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(color: C.ink, borderRadius: BorderRadius.circular(8)),
+                        child: Text('غير متوفر', style: ts(10, FontWeight.w800, Colors.white)),
+                      ),
+                    ),
+                  ),
               ]),
             ),
           ),
@@ -328,7 +385,7 @@ class ProductCard extends StatelessWidget {
               Text(p.unit, style: ts(10, FontWeight.w500, C.grey)),
               const SizedBox(height: 8),
               Row(children: [
-                AddBtn(p),
+                if (p.stock) AddBtn(p) else Text('خلص', style: ts(10, FontWeight.w800, C.red)),
                 const Spacer(),
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${p.price} ج.م', style: ts(14, FontWeight.w800, C.blue)),
@@ -553,6 +610,25 @@ class _ProductScreenState extends State<ProductScreen> {
                   Text('الوصف', style: ts(14, FontWeight.w800, C.ink)),
                   const SizedBox(height: 6),
                   Text(p.desc, style: ts(13, FontWeight.w500, C.grey, h: 1.7)),
+                  if (!p.stock) ...[
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: const Color(0xFFFFECEC), borderRadius: BorderRadius.circular(12)),
+                      child: Row(children: [
+                        const Icon(Icons.remove_shopping_cart_outlined, size: 18, color: C.red),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text('المنتج ده خلص مؤقتاً. ممكن تختار بديل من نفس القسم.',
+                              style: ts(11, FontWeight.w700, C.red, h: 1.5)),
+                        ),
+                      ]),
+                    ),
+                    const SizedBox(height: 14),
+                    Text('بدائل مقترحة', style: ts(14, FontWeight.w800, C.ink)),
+                    const SizedBox(height: 8),
+                    ...substitutesFor(p).take(3).map((x) => _subRow(x)),
+                  ],
                   const SizedBox(height: 16),
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -595,7 +671,9 @@ class _ProductScreenState extends State<ProductScreen> {
               ]),
               const SizedBox(width: 14),
               Expanded(
-                child: PrimaryBtn('أضف إلى السلة', icon: Icons.shopping_basket_outlined, onTap: () {
+                child: PrimaryBtn(p.stock ? 'أضف إلى السلة' : 'غير متوفر حالياً',
+                    icon: p.stock ? Icons.shopping_basket_outlined : Icons.block,
+                    onTap: p.stock ? () {
                   app.add(p, qty);
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                     content: Text('تم إضافة ${p.name} للسلة', style: ts(13, FontWeight.w700, Colors.white)),
@@ -603,9 +681,38 @@ class _ProductScreenState extends State<ProductScreen> {
                     behavior: SnackBarBehavior.floating,
                     backgroundColor: C.ink,
                   ));
-                }),
+                } : null,
               ),
             ]),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _subRow(Product x) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(12)),
+      child: Row(children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.asset(x.img, width: 44, height: 44, fit: BoxFit.cover),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(x.name, style: ts(12, FontWeight.w800, C.ink)),
+            Text('${x.price} ج.م / ${x.unit}', style: ts(10, FontWeight.w500, C.grey)),
+          ]),
+        ),
+        GestureDetector(
+          onTap: () => app.add(x),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(9)),
+            child: Text('بدّل', style: ts(10, FontWeight.w800, Colors.white)),
           ),
         ),
       ]),
@@ -668,6 +775,7 @@ class CartScreen extends StatelessWidget {
                         ],
                         ...lines.map((l) => _line(context, l)),
                         const SizedBox(height: 8),
+                        const CouponBox(),
                         Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
@@ -676,7 +784,11 @@ class CartScreen extends StatelessWidget {
                             border: Border.all(color: C.line),
                           ),
                           child: Column(children: [
-                            _row('إجمالي المنتجات', '${app.total} ج.م'),
+                            _row('إجمالي المنتجات', '${app.subtotal} ج.م'),
+                            if (app.discount > 0) ...[
+                              const SizedBox(height: 8),
+                              _row('خصم ${app.coupon}', '-${app.discount} ج.م'),
+                            ],
                             const SizedBox(height: 8),
                             _row('التوصيل', 'مجاناً'),
                             const Padding(
@@ -1197,7 +1309,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
         Row(children: [
           Expanded(
             child: GestureDetector(
-              onTap: () => go(context, const CartScreen(showBack: true)),
+              onTap: () {
+                app.reorder(o);
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text('رجّعنا الطلب للسلة', style: ts(12, FontWeight.w700, Colors.white)),
+                  behavior: SnackBarBehavior.floating,
+                  backgroundColor: C.ink,
+                ));
+              },
               child: Container(
                 height: 40,
                 decoration: BoxDecoration(border: Border.all(color: C.line), borderRadius: BorderRadius.circular(12)),
@@ -1208,7 +1327,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
           const SizedBox(width: 10),
           Expanded(
             child: GestureDetector(
-              onTap: () {},
+              onTap: () => go(context, OrderTrackingScreen(o)),
               child: Container(
                 height: 40,
                 decoration: BoxDecoration(color: C.soft, borderRadius: BorderRadius.circular(12)),
@@ -1348,7 +1467,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 if (!app.loggedIn) _loginCard(),
                 const SizedBox(height: 6),
                 _row(Icons.receipt_long_outlined, 'طلباتي', '${app.orders.length} طلب'),
-                _row(Icons.stars_outlined, 'نقاطي', '${app.points} نقطة'),
+                _row(Icons.stars_outlined, 'نقاطي', '${app.points} نقطة',
+                    onTap: () => go(context, const CouponsScreen())),
+                _row(Icons.local_offer_outlined, 'الكوبونات والعروض', '${coupons.length} كوبون',
+                    onTap: () => go(context, const CouponsScreen())),
+                _row(Icons.event_repeat, 'طلبات أسبوعية', 'سلة الأساسيات',
+                    onTap: () => go(context, const WeeklyScreen())),
                 _row(Icons.location_on_outlined, 'عناوين التوصيل', 'بني سويف'),
                 _row(Icons.credit_card_outlined, 'طرق الدفع', 'الدفع عند الاستلام'),
                 _row(Icons.notifications_none, 'الإشعارات', '3 جديدة'),
@@ -1408,8 +1532,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _row(IconData icon, String title, String sub) {
-    return Container(
+  Widget _row(IconData icon, String title, String sub, {VoidCallback? onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
@@ -1430,6 +1556,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(width: 4),
         const Icon(Icons.chevron_left, size: 17, color: C.grey),
       ]),
+      ),
     );
   }
 }
