@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'auth.dart';
 import 'data.dart';
+import 'remote.dart';
 import 'store.dart';
 
 class CartLine {
@@ -39,6 +41,9 @@ class AppState extends ChangeNotifier {
   GeoPoint? location;
   String coupon = '';
   int discount = 0;
+
+  /// تحديث الشاشات لما البيانات تتغير من بره (مثلاً من السيرفر).
+  void refresh() => notifyListeners();
 
   bool get loggedIn => account != null;
   String? get name => account?.name;
@@ -185,6 +190,8 @@ class AppState extends ChangeNotifier {
     discount = 0;
     coupon = '';
     notifyListeners();
+    // الطلب بيتبعت للسيرفر الحقيقي؛ لو فشل يفضل محلي زي الأول
+    unawaited(remote.pushOrder(o, customerName: name, phone: phone, address: address));
     return o;
   }
 

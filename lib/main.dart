@@ -1,14 +1,18 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'admin.dart';
 import 'courier.dart';
 import 'splash.dart';
 import 'data.dart';
 import 'screens.dart';
+import 'remote.dart';
 import 'state.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await app.initAuth();
+  // السيرفر الحقيقي: لو وصل، المنتجات تيجي من الداتابيز؛ لو لأ، الديمو شغال
+  unawaited(remote.init());
   // صفحة المندوب على نفس الموقع: /#/courier
   final frag = Uri.base.fragment.toLowerCase();
   final q = Uri.base.queryParameters;

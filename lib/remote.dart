@@ -1,0 +1,261 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import 'data.dart';
+import 'state.dart';
+import 'store.dart';
+
+/// طبقة الاتصال بالسيرفر الحقيقي (Supabase).
+/// لو الشبكة وقعت أو السيرفر رجع خطأ، التطبيق بيرجع للبيانات المضمّنة
+/// (productsSeed / catsSeed) ويفضل شغال — الرابط مايبقاش فاضي أبداً.
+const String supaUrl = 'https://mujqnofywwaixqsqviky.supabase.co';
+const String supaKey = 'sb_publishable_Tf_lEmduv2xcwQByAA0d1Q_czc6qcsN';
+
+const Duration _timeout = Duration(seconds: 8);
+
+Map<String, String> get _headers => const {
+      'apikey': supaKey,
+      'Authorization': 'Bearer $supaKey',
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
+
+class Remote {
+  /// هل البيانات المعروضة حالياً جاية من السيرفر فعلاً؟
+  bool live = false;
+  String? lastError;
+  final Map<String, String> _uuidByCode = {};
+
+  String? uuidOf(String code) => _uuidByCode[code];
+
+  Future<bool> init() async {
+    final ok = await loadCatalog();
+    if (ok) {
+      ordersApi = RemoteOrdersApi(this);
+    }
+    return ok;
+  }
+
+  /// يقرأ الأقسام والمنتجات من قاعدة البيانات. بيرجع false لو فشل.
+  Future<bool> loadCatalog() async {
+    try {
+      final cRes = await http
+          .get(Uri.parse('$supaUrl/rest/v1/categories?select=name,image&order=sort_order.asc'),
+              headers: _headers)
+          .timeout(_timeout);
+      if (cRes.statusCode != 200) throw 'categories ${cRes.statusCode}';
+      final cList = jsonDecode(utf8.decode(cRes.bodyBytes)) as List;
+
+      final pRes = await http
+          .get(
+              Uri.parse('$supaUrl/rest/v1/products?select=id,code,name,price,old_price,unit,description,image,stock,categories(name)&is_active=eq.true&order=code.asc'),
+              headers: _headers)
+          .timeout(_timeout);
+      if (pRes.statusCode != 200) throw 'products ${pRes.statusCode}';
+      final pList = jsonDecode(utf8.decode(pRes.bodyBytes)) as List;
+
+      final newCats = <Cat>[];
+      for (final c in cList) {
+        final m = c as Map<String, dynamic>;
+        final name = (m['name'] ?? '').toString();
+        if (name.isEmpty) continue;
+        newCats.add(Cat(name, (m['image'] ?? '').toString()));
+      }
+
+      final newProducts = <Product>[];
+      for (final p in pList) {
+        final m = p as Map<String, dynamic>;
+        final code = (m['code'] ?? '').toString();
+        final name = (m['name'] ?? '').toString();
+        if (code.isEmpty || name.isEmpty) continue;
+        final catRel = m['categories'];
+        final catName = catRel is Map ? (catRel['name'] ?? '').toString() : '';
+        final price = (m['price'] as num?)?.toDouble() ?? 0;
+        final old = (m['old_price'] as num?)?.toDouble();
+        final stockQty = (m['stock'] as num?)?.toInt() ?? 0;
+        _uuidByCode[code] = (m['id'] ?? '').toString();
+        newProducts.add(Product(
+          id: code,
+          name: name,
+          cat: catName,
+          img: (m['image'] ?? '').toString(),
+          unit: (m['unit'] ?? '').toString(),
+          desc: (m['description'] ?? '').toString(),
+          price: price.round(),
+          oldPrice: old == null ? null : old.round(),
+          stock: stockQty > 0,
+        ));
+      }
+
+      if (newProducts.isEmpty) throw 'empty catalog';
+
+      cats = newCats.isEmpty ? catsSeed : newCats;
+      products = newProducts;
+      live = true;
+      lastError = null;
+      app.refresh();
+      return true;
+    } catch (e) {
+      live = false;
+      lastError = e.toString();
+      // fallback: البيانات المضمّنة، التطبيق بيفضل شغال
+      products = productsSeed;
+      cats = catsSeed;
+      app.refresh();
+      return false;
+    }
+  }
+
+  /// بيسجّل الطلب في قاعدة البيانات. بيرجع رقم الطلب الحقيقي أو null لو فشل.
+  Future<String?> pushOrder(Order o, {String? customerName, String? phone, String? address}) async {
+    try {
+      final orderNumber = 'HH-${o.no}';
+      final items = <Map<String, dynamic>>[];
+      for (final l in o.lines) {
+        items.add({
+          'product_id': _uuidByCode[l.p.id],
+          'product_name': l.p.name,
+          'unit_price': l.p.price,
+          'quantity': l.qty,
+        });
+      }
+      final body = {
+        'order_number': orderNumber,
+        'customer_name': (customerName == null || customerName.isEmpty) ? 'عميل هايبر هوم' : customerName,
+        'customer_phone': (phone == null || phone.isEmpty) ? '01000000000' : phone,
+        'address': (address == null || address.isEmpty) ? 'بني سويف' : address,
+        'payment_method': app.payment,
+        'subtotal': o.total,
+        'delivery_fee': 0,
+        'total': o.total,
+        'status': 'pending',
+        'items': items,
+      };
+      final res = await http
+          .post(Uri.parse('$supaUrl/rest/v1/orders'),
+              headers: {..._headers, 'Prefer': 'return=representation'}, body: jsonEncode(body))
+          .timeout(_timeout);
+      if (res.statusCode >= 300) {
+        lastError = 'order ${res.statusCode} ${utf8.decode(res.bodyBytes)}';
+        return null;
+      }
+      final row = (jsonDecode(utf8.decode(res.bodyBytes)) as List).first as Map<String, dynamic>;
+      final id = (row['id'] ?? '').toString();
+
+      // الأصناف وحالة الطلب
+      try {
+        final itemsBody = items.map((i) => {...i, 'order_id': id}).toList();
+        await http
+            .post(Uri.parse('$supaUrl/rest/v1/order_items'),
+                headers: {..._headers, 'Prefer': 'return=minimal'}, body: jsonEncode(itemsBody))
+            .timeout(_timeout);
+      } catch (_) {}
+      try {
+        await http
+            .post(Uri.parse('$supaUrl/rest/v1/order_status_history'),
+                headers: {..._headers, 'Prefer': 'return=minimal'},
+                body: jsonEncode([
+                  {'order_id': id, 'status': 'pending', 'note': 'الطلب اتعمل من التطبيق'}
+                ]))
+            .timeout(_timeout);
+      } catch (_) {}
+      return orderNumber;
+    } catch (e) {
+      lastError = e.toString();
+      return null;
+    }
+  }
+
+  /// خريطة رقم الطلب → حالته الحقيقية من قاعدة البيانات.
+  Future<Map<int, String>> statuses() async {
+    final out = <int, String>{};
+    try {
+      final res = await http
+          .get(Uri.parse('$supaUrl/rest/v1/orders?select=order_number,status'),
+              headers: _headers)
+          .timeout(_timeout);
+      if (res.statusCode != 200) return out;
+      for (final r in jsonDecode(utf8.decode(res.bodyBytes)) as List) {
+        final m = r as Map<String, dynamic>;
+        final no = int.tryParse(RegExp(r'\d+').stringMatch((m['order_number'] ?? '').toString()) ?? '');
+        if (no == null) continue;
+        out[no] = arStatus((m['status'] ?? '').toString());
+      }
+    } catch (_) {}
+    return out;
+  }
+
+  Future<void> setStatus(int no, String status) async {
+    try {
+      await http
+          .patch(Uri.parse('$supaUrl/rest/v1/orders?order_number=eq.HH-$no'),
+              headers: {..._headers, 'Prefer': 'return=minimal'},
+              body: jsonEncode({'status': enStatus(status), 'updated_at': DateTime.now().toUtc().toIso8601String()}))
+          .timeout(_timeout);
+      final rows = await http
+          .get(Uri.parse('$supaUrl/rest/v1/orders?select=id&order_number=eq.HH-$no'), headers: _headers)
+          .timeout(_timeout);
+      if (rows.statusCode == 200) {
+        final list = jsonDecode(utf8.decode(rows.bodyBytes)) as List;
+        if (list.isNotEmpty) {
+          final id = (list.first as Map<String, dynamic>)['id'];
+          await http
+              .post(Uri.parse('$supaUrl/rest/v1/order_status_history'),
+                  headers: {..._headers, 'Prefer': 'return=minimal'},
+                  body: jsonEncode([
+                    {'order_id': id, 'status': enStatus(status), 'note': 'تحديث من لوحة التحكم'}
+                  ]))
+              .timeout(_timeout);
+        }
+      }
+    } catch (_) {}
+  }
+
+  static String arStatus(String s) {
+    switch (s) {
+      case 'delivered':
+        return 'تم التوصيل';
+      case 'cancelled':
+        return 'ملغي';
+      case 'on_the_way':
+        return 'قيد التوصيل';
+      case 'preparing':
+        return 'قيد التوصيل';
+      case 'confirmed':
+        return 'قيد التوصيل';
+      default:
+        return 'قيد التوصيل';
+    }
+  }
+
+  static String enStatus(String s) {
+    if (s.contains('تم التوصيل')) return 'delivered';
+    if (s.contains('ملغي')) return 'cancelled';
+    if (s.contains('الطريق') || s.contains('قيد التوصيل')) return 'on_the_way';
+    if (s.contains('تحضير')) return 'preparing';
+    return 'pending';
+  }
+}
+
+/// نسخة السيرفر من واجهة الطلبات، وبتقع على النسخة المحلية لو الشبكة فشلت.
+class RemoteOrdersApi implements OrdersApi {
+  final Remote r;
+  final LocalOrdersApi _local = LocalOrdersApi();
+  RemoteOrdersApi(this.r);
+
+  @override
+  Future<Map<int, String>> statuses() async {
+    final m = await r.statuses();
+    return m.isEmpty ? _local.statuses() : m;
+  }
+
+  @override
+  Future<void> setStatus(int no, String status) async {
+    await r.setStatus(no, status);
+    await _local.setStatus(no, status);
+  }
+}
+
+final Remote remote = Remote();

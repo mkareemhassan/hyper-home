@@ -81,7 +81,7 @@ class Cat {
   const Cat(this.name, this.img);
 }
 
-const cats = <Cat>[
+const catsSeed = <Cat>[
   Cat('خضار وفاكهة', 'assets/products/tomato.jpg'),
   Cat('ألبان ومنتجاتها', 'assets/products/milk.jpg'),
   Cat('بقالة وجاف', 'assets/products/rice.jpg'),
@@ -92,7 +92,10 @@ const cats = <Cat>[
   Cat('مستلزمات منزلية', 'assets/products/household2.jpg'),
 ];
 
-const products = <Product>[
+List<Cat> cats = catsSeed;
+List<Product> products = productsSeed;
+
+const productsSeed = <Product>[
   Product(id: 'p01', name: 'طماطم بلدي', cat: 'خضار وفاكهة', img: 'assets/products/tomato.jpg', price: 25, oldPrice: 30, unit: 'كيلو', desc: 'طماطم طازة بجودة عالية، مقطوفة كل يوم من السوق.'),
   Product(id: 'p02', name: 'موز بلدي', cat: 'خضار وفاكهة', img: 'assets/products/banana.jpg', price: 40, oldPrice: 47, unit: 'كيلو', desc: 'موز بلدي حلو ومستوي، مناسب للفطار والمدارس.', stock: false),
   Product(id: 'p03', name: 'خيار بلدي', cat: 'خضار وفاكهة', img: 'assets/products/cucumber.jpg', price: 18, oldPrice: 20, unit: 'كيلو', desc: 'خيار صغير مقرمش، طازج من المزرعة.'),
