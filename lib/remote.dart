@@ -657,7 +657,7 @@ class RemoteOrdersApi implements OrdersApi {
     for (final row in rows) {
       final no = int.tryParse(RegExp(r'\d+').stringMatch('${row['order_number']}') ?? '');
       if (no == null) continue;
-      out[no] = arStatus('${row['status']}');
+      out[no] = Remote.arStatus('${row['status']}');
     }
     if (out.isNotEmpty) return out;
     return _local.statuses();
