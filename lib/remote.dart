@@ -334,6 +334,21 @@ class Remote {
   }
 
   /// بينادي دالة على السيرفر (RPC). بيرجع الناتج أو null لو فشل.
+  /// قايمة العملاء المسجلين — للداشبورد.
+  Future<List<Map<String, dynamic>>?> adminCustomers() async {
+    final r = await rpc('admin_customers', const {});
+    if (r is Map && r['ok'] == true) {
+      return ((r['customers'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    }
+    return null;
+  }
+
+  /// صاحب المتجر بيصفّر كلمة سر عميل نسيها.
+  Future<Map<String, dynamic>?> adminResetCustomerPassword(String phone, String newPassword) async {
+    final r = await rpc('admin_reset_customer_password', {'p_phone': phone, 'p_new': newPassword});
+    return r is Map ? r.cast<String, dynamic>() : null;
+  }
+
   Future<dynamic> rpc(String fn, Map<String, dynamic> args) async {
     try {
       final res = await http

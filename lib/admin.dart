@@ -90,6 +90,14 @@ class ACourier {
   });
 }
 
+/// حساب عميل مسجل من التطبيق (موبايل + اسم).
+class ACustomer {
+  final String phone;
+  final String name;
+  final DateTime createdAt;
+  ACustomer({required this.phone, required this.name, required this.createdAt});
+}
+
 class AdminState extends ChangeNotifier {
   bool logged = false;
   String? loginError;
@@ -101,6 +109,7 @@ class AdminState extends ChangeNotifier {
   final List<Cat> categories = [];
   final List<AOrder> orders = [];
   final List<ACourier> couriers = [];
+  final List<ACustomer> customers = [];
 
   AdminState() {
     for (final p in products) {
@@ -211,6 +220,16 @@ class AdminState extends ChangeNotifier {
       for (final c in couriers) {
         c.orders = orders.where((o) => o.courier == c.name && _isToday(o)).length;
       }
+      // حسابات العملاء: بتظهر لصاحب المتجر عشان يقدر يساعد اللي نسي كلمة السر.
+      final custRows = await remote.adminCustomers();
+      customers
+        ..clear()
+        ..addAll((custRows ?? const []).map((c) => ACustomer(
+              phone: (c['phone'] ?? '').toString(),
+              name: (c['name'] ?? '').toString(),
+              createdAt: DateTime.tryParse((c['created_at'] ?? '').toString()) ?? DateTime.now(),
+            )));
+
       live = true;
       syncError = null;
     } catch (e) {
@@ -388,6 +407,15 @@ class AdminState extends ChangeNotifier {
     items.remove(p);
     if (live) remote.deleteProductRow(p.id);
     notifyListeners();
+  }
+
+  /// تصفير كلمة سر عميل من الداشبورد (العميل نسي كلمة السر).
+  /// بيرجع null لو نجح، أو نص الخطأ.
+  Future<String?> resetCustomerPassword(String phone, String newPassword) async {
+    final r = await remote.adminResetCustomerPassword(phone, newPassword);
+    if (r == null) return 'مقدرتش أوصل للسيرفر، جرب تاني';
+    if (r['ok'] != true) return (r['error'] ?? 'حصل خطأ').toString();
+    return null;
   }
 
   void addCategory(String name, String img) {
@@ -595,8 +623,8 @@ class _AdminHomeState extends State<AdminHome> {
     _poll?.cancel();
     super.dispose();
   }
-  static const names = ['الطلبات', 'المنتجات', 'الأقسام', 'المناديب'];
-  static const icons = [Icons.receipt_long_outlined, Icons.inventory_2_outlined, Icons.category_outlined, Icons.delivery_dining_outlined];
+  static const names = ['الطلبات', 'المنتجات', 'الأقسام', 'المناديب', 'العملاء'];
+  static const icons = [Icons.receipt_long_outlined, Icons.inventory_2_outlined, Icons.category_outlined, Icons.delivery_dining_outlined, Icons.people_outline];
 
   @override
   Widget build(BuildContext context) {
@@ -678,6 +706,8 @@ class _AdminHomeState extends State<AdminHome> {
         return _catsPage();
       case 3:
         return _couriersPage();
+      case 4:
+        return _customersPage();
       default:
         return _ordersPage();
     }
@@ -1249,6 +1279,134 @@ class _AdminHomeState extends State<AdminHome> {
                 ]),
               ]),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------- العملاء ----------------------------------
+
+  Widget _customersPage() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _pageHead('العملاء', '${admin.customers.length} حساب مسجل · التسجيل برقم الموبايل'),
+      const SizedBox(height: 16),
+      _panel(
+        title: 'حسابات العملاء',
+        child: admin.customers.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: 18),
+                child: Text('مفيش حسابات لسه. أول عميل يعمل حساب من التطبيق هيظهر هنا.',
+                    style: ts(12, FontWeight.w600, C.grey)),
+              )
+            : _tableWrap([
+                _headRow(['الموبايل', 'الاسم', 'تاريخ التسجيل', 'إجراءات'], flexes: [26, 30, 24, 20]),
+                for (final c in admin.customers) _customerRow(c),
+              ]),
+      ),
+    ]);
+  }
+
+  Widget _customerRow(ACustomer c) {
+    final d = c.createdAt.toLocal();
+    final date = '${d.day}/${d.month}/${d.year}';
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+      decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
+      child: Row(children: [
+        Expanded(flex: 26, child: Text(c.phone, style: ts(12.5, FontWeight.w800, C.ink))),
+        Expanded(flex: 30, child: Text(c.name.isEmpty ? '—' : c.name, style: ts(12, FontWeight.w600, C.ink))),
+        Expanded(flex: 24, child: Text(date, style: ts(11.5, FontWeight.w600, C.grey))),
+        Expanded(
+          flex: 20,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: GestureDetector(
+              onTap: () => _resetPasswordDialog(c),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF1FF),
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: const Color(0xFFC9DBFF)),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.lock_reset_outlined, size: 14, color: C.blue),
+                  const SizedBox(width: 5),
+                  Text('كلمة سر جديدة', style: ts(10.5, FontWeight.w800, C.blue)),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  /// صاحب المتجر بيكتب كلمة سر جديدة للعميل اللي نسيها، ويقولها له في التليفون.
+  Future<void> _resetPasswordDialog(ACustomer c) async {
+    final pass = TextEditingController();
+    String? err;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          child: Container(
+            width: 440,
+            padding: const EdgeInsets.all(20),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('كلمة سر جديدة', style: ts(16, FontWeight.w900, C.ink)),
+              const SizedBox(height: 6),
+              Text('للعميل ${c.name.isEmpty ? c.phone : c.name} — ${c.phone}',
+                  style: ts(11.5, FontWeight.w600, C.grey)),
+              const SizedBox(height: 14),
+              _formField('كلمة السر الجديدة (6 حروف على الأقل)', pass),
+              const SizedBox(height: 6),
+              Text('قولها للعميل في التليفون. الجلسات المفتوحة بتتقفل وهيسجل دخول من جديد.',
+                  style: ts(10.5, FontWeight.w600, C.grey)),
+              if (err != null) ...[
+                const SizedBox(height: 8),
+                Text(err!, style: ts(11, FontWeight.w700, C.red)),
+              ],
+              const SizedBox(height: 18),
+              Row(children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () async {
+                      final p = pass.text.trim();
+                      if (p.length < 6) {
+                        setLocal(() => err = 'كلمة السر 6 حروف على الأقل');
+                        return;
+                      }
+                      Navigator.of(ctx).pop();
+                      final e = await admin.resetCustomerPassword(c.phone, p);
+                      if (!mounted) return;
+                      setState(() {});
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text(e ?? 'تم تغيير كلمة سر ${c.phone}', style: ts(12, FontWeight.w700, Colors.white)),
+                        backgroundColor: e == null ? const Color(0xFF1FA463) : C.red,
+                      ));
+                    },
+                    child: Container(
+                      height: 44,
+                      decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(11)),
+                      child: Center(child: Text('حفظ كلمة السر', style: ts(13, FontWeight.w800, Colors.white))),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                GestureDetector(
+                  onTap: () => Navigator.of(ctx).pop(),
+                  child: Container(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(11), border: Border.all(color: C.line)),
+                    child: Center(child: Text('إلغاء', style: ts(13, FontWeight.w700, C.grey))),
+                  ),
+                ),
+              ]),
+            ]),
           ),
         ),
       ),
