@@ -1216,16 +1216,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         MapPicker(
           initial: _pending ?? app.location ?? mapProvider.defaultPoint,
           confirmed: app.location != null,
-          onChanged: (p) => setState(() => _pending = p),
+          onChanged: (p) {
+            app.setLocation(p);
+            setState(() => _pending = p);
+          },
         ),
         const SizedBox(height: 10),
         GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: () {
             app.setLocation(_pending ?? app.location ?? mapProvider.defaultPoint);
             setState(() {});
           },
           child: Container(
             height: 46,
+            width: double.infinity,
             decoration: BoxDecoration(
               color: app.location == null ? C.blue : C.soft,
               borderRadius: BorderRadius.circular(12),
