@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'courier.dart';
+import 'splash.dart';
 import 'data.dart';
 import 'screens.dart';
 import 'state.dart';
@@ -33,7 +34,7 @@ class HyperHomeApp extends StatelessWidget {
         textDirection: TextDirection.rtl,
         child: child ?? const SizedBox.shrink(),
       ),
-      home: const Shell(),
+      home: const SplashGate(child: Shell()),
     );
   }
 }
@@ -62,68 +63,96 @@ class _ShellState extends State<Shell> {
             ProfileScreen(),
           ],
         ),
-        bottomNavigationBar: Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.07), blurRadius: 16, offset: const Offset(0, -3))],
-          ),
-          child: SafeArea(
-            top: false,
-            child: SizedBox(
-              height: 64,
-              child: Row(children: [
-                _item(0, Icons.home_outlined, Icons.home, 'الرئيسية'),
-                _item(1, Icons.receipt_long_outlined, Icons.receipt_long, 'طلباتي'),
-                _item(2, Icons.shopping_cart_outlined, Icons.shopping_cart, 'تسوق الآن', pill: true),
-                _item(3, Icons.headset_mic_outlined, Icons.headset_mic, 'الدعم'),
-                _item(4, Icons.person_outline, Icons.person, 'المزيد'),
-              ]),
-            ),
+        bottomNavigationBar: SizedBox(
+          height: 86,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.bottomCenter,
+            children: [
+              Container(
+                height: 68,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 18, offset: const Offset(0, -4))],
+                ),
+                child: Row(children: [
+                  Expanded(child: _tab(0, Icons.home_outlined, Icons.home, 'الرئيسية')),
+                  Expanded(child: _tab(1, Icons.receipt_long_outlined, Icons.receipt_long, 'طلباتي')),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 30),
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                          decoration: BoxDecoration(color: C.yellow, borderRadius: BorderRadius.circular(8)),
+                          child: Text('تسوق الآن', style: ts(9, FontWeight.w800, C.ink)),
+                        ),
+                      ]),
+                    ),
+                  ),
+                  Expanded(child: _tab(3, Icons.headset_mic_outlined, Icons.headset_mic, 'الدعم')),
+                  Expanded(child: _tab(4, Icons.more_horiz, Icons.more_horiz, 'المزيد')),
+                ]),
+              ),
+              Positioned(
+                top: 0,
+                child: GestureDetector(
+                  onTap: () => setState(() => tab = 2),
+                  child: Container(
+                    width: 58,
+                    height: 58,
+                    decoration: BoxDecoration(
+                      color: C.yellow,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 4),
+                      boxShadow: [BoxShadow(color: C.yellow.withOpacity(0.45), blurRadius: 14, offset: const Offset(0, 6))],
+                    ),
+                    child: Stack(alignment: Alignment.center, children: [
+                      const Icon(Icons.shopping_cart, color: Colors.white, size: 26),
+                      if (app.count > 0)
+                        Positioned(
+                          top: 4,
+                          right: 2,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                            decoration: BoxDecoration(color: C.red, borderRadius: BorderRadius.circular(8)),
+                            child: Text('${app.count}', style: ts(8, FontWeight.w800, Colors.white)),
+                          ),
+                        ),
+                    ]),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _item(int i, IconData icon, IconData active, String label, {bool pill = false}) {
+  Widget _tab(int i, IconData icon, IconData active, String label) {
     final on = tab == i;
     final color = on ? C.blue : C.grey;
-    return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => setState(() => tab = i),
-        child: Container(
-          height: 64,
-          alignment: Alignment.center,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (pill)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                decoration: BoxDecoration(
-                  color: on ? C.yellow : C.soft,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Stack(clipBehavior: Clip.none, children: [
-                  Icon(icon, size: 20, color: C.ink),
-                  if (app.count > 0)
-                    Positioned(
-                      top: -8,
-                      right: -10,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                        decoration: BoxDecoration(color: C.red, borderRadius: BorderRadius.circular(8)),
-                        child: Text('${app.count}', style: ts(8, FontWeight.w800, Colors.white)),
-                      ),
-                    ),
-                ]),
-              )
-            else
-              Icon(on ? active : icon, size: 21, color: color),
-            const SizedBox(height: 4),
-            Text(label,
-                style: ts(9, FontWeight.w800, pill && on ? C.ink : color)),
-          ]),
-        ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() => tab = i),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(on ? active : icon, size: 22, color: color),
+          const SizedBox(height: 4),
+          Text(label, style: ts(9, FontWeight.w700, color)),
+          const SizedBox(height: 4),
+          Container(
+            width: 18,
+            height: 3,
+            decoration: BoxDecoration(
+              color: on ? C.blue : Colors.transparent,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ],
       ),
     );
   }
