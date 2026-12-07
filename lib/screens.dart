@@ -29,11 +29,11 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           _header(context),
           _promo(),
-          const ReorderCard(),
-          _weeklyBanner(context),
           _cats(context),
           SectionHead('عروض اليوم', action: 'مشاهدة الكل', onTap: () => go(context, const CategoriesScreen())),
           _offers(context),
+          const ReorderCard(),
+          _weeklyBanner(context),
           SectionHead(q.isEmpty ? 'كل المنتجات' : 'نتيجة البحث'),
           _grid(context, list),
           const SizedBox(height: 16),
@@ -44,51 +44,51 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _header(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 18),
       decoration: const BoxDecoration(
         gradient: LinearGradient(colors: [C.navy, C.blue], begin: Alignment.topCenter, end: Alignment.bottomCenter),
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
       ),
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
       child: SafeArea(
         bottom: false,
         child: Column(children: [
           Row(children: [
-            _round(Icons.notifications_none, badge: 3),
-            const SizedBox(width: 8),
-            _round(Icons.shopping_cart_outlined, badge: app.count),
-            const Spacer(),
+            const Icon(Icons.location_on, color: C.yellow, size: 18),
+            const SizedBox(width: 5),
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(app.loggedIn ? 'أهلاً يا ${app.name}' : 'التوصيل إلى',
-                  style: ts(10, FontWeight.w600, Colors.white70)),
-              const SizedBox(height: 2),
-              Text('بني سويف، مصر', style: ts(13, FontWeight.w800, Colors.white)),
+                  style: ts(9, FontWeight.w600, Colors.white70)),
+              Text('بني سويف، مصر', style: ts(12, FontWeight.w800, Colors.white)),
             ]),
-            const SizedBox(width: 4),
-            const Icon(Icons.location_on, color: C.yellow, size: 20),
+            const Spacer(),
+            _round(Icons.shopping_cart_outlined, badge: app.count),
+            const SizedBox(width: 8),
+            _round(Icons.notifications_none, badge: 3),
           ]),
-          const SizedBox(height: 4),
-          SizedBox(height: 92, child: Image.asset(Img.logo, fit: BoxFit.contain)),
-          const SizedBox(height: 10),
+          Transform.translate(
+            offset: const Offset(0, 18),
+            child: SizedBox(height: 122, child: Image.asset(Img.logo, fit: BoxFit.contain)),
+          ),
+          const SizedBox(height: 8),
           Container(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            height: 46,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
             child: Row(children: [
-              const Icon(Icons.search, color: C.blue, size: 22),
-              const SizedBox(width: 8),
               Expanded(
                 child: TextField(
                   onChanged: (v) => setState(() => q = v.trim()),
-                  style: ts(14, FontWeight.w600, C.ink),
+                  style: ts(13, FontWeight.w600, C.ink),
                   decoration: InputDecoration(
                     isDense: true,
                     border: InputBorder.none,
                     hintText: 'ابحث عن منتج...',
-                    hintStyle: ts(13, FontWeight.w500, C.grey),
+                    hintStyle: ts(12, FontWeight.w500, C.grey),
                   ),
                 ),
               ),
-              const Icon(Icons.mic_none, color: C.blue, size: 22),
+              const SizedBox(width: 8),
+              const Icon(Icons.search, color: C.blue, size: 22),
             ]),
           ),
         ]),
@@ -118,43 +118,53 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _promo() {
+    final basket = [products[0], products[1], products[6], products[9]];
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      height: 132,
+      margin: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+      height: 128,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [C.blue, C.blue2]),
-        borderRadius: BorderRadius.circular(20),
+        gradient: const LinearGradient(colors: [Color(0xFFE02330), Color(0xFFB4141F)]),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Stack(children: [
         Positioned(
-          left: -30,
-          top: -30,
+          left: -24,
+          bottom: -24,
           child: Container(
-            width: 120,
-            height: 120,
-            decoration: BoxDecoration(color: C.yellow.withOpacity(0.22), shape: BoxShape.circle),
+            width: 96,
+            height: 96,
+            decoration: BoxDecoration(color: Colors.white.withOpacity(0.08), shape: BoxShape.circle),
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(color: C.yellow, borderRadius: BorderRadius.circular(20)),
-                  child: Text('عرض الأسبوع', style: ts(10, FontWeight.w800, C.ink)),
-                ),
-                const SizedBox(height: 8),
-                Text('خصومات تصل إلى 50%', style: ts(18, FontWeight.w900, Colors.white)),
-                const SizedBox(height: 4),
-                Text('على أول طلب من التطبيق', style: ts(11, FontWeight.w600, Colors.white70)),
-              ]),
+            Container(
+              width: 102,
+              height: 102,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+              child: GridView.count(
+                crossAxisCount: 2,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 3,
+                crossAxisSpacing: 3,
+                children: basket
+                    .map((x) => ClipRRect(borderRadius: BorderRadius.circular(6), child: PImg(x.img)))
+                    .toList(),
+              ),
             ),
             const SizedBox(width: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: PImg(products[0].img, width: 86, height: 86, fit: BoxFit.cover),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text('خصومات', style: ts(15, FontWeight.w800, Colors.white)),
+                  Text('تصل إلى', style: ts(15, FontWeight.w800, Colors.white)),
+                  Text('50%', style: ts(34, FontWeight.w900, C.yellow, h: 1.05)),
+                ],
+              ),
             ),
           ]),
         ),
@@ -162,81 +172,56 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _weeklyBanner(BuildContext context) {
-    return GestureDetector(
-      onTap: () => go(context, const WeeklyScreen()),
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [C.navy, C.blue2]),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(children: [
-          const Icon(Icons.event_repeat, color: C.yellow, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('اطلب الأساسيات كل أسبوع', style: ts(12, FontWeight.w800, Colors.white)),
-              Text('سلة ثابتة بتوصلك في نفس اليوم', style: ts(9, FontWeight.w500, Colors.white70)),
-            ]),
-          ),
-          const Icon(Icons.chevron_left, color: Colors.white, size: 18),
-        ]),
-      ),
-    );
-  }
-
   Widget _cats(BuildContext context) {
     return SizedBox(
-      height: 108,
+      height: 96,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
         itemCount: cats.length + 1,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, i) {
           if (i == cats.length) {
             return GestureDetector(
               onTap: () => go(context, const CategoriesScreen()),
-              child: Column(children: [
-                Container(
-                  width: 62,
-                  height: 62,
-                  decoration: BoxDecoration(color: C.soft, borderRadius: BorderRadius.circular(18)),
-                  child: const Icon(Icons.grid_view_rounded, color: C.blue, size: 24),
-                ),
-                const SizedBox(height: 6),
-                Text('المزيد', style: ts(11, FontWeight.w700, C.blue)),
-              ]),
+              child: SizedBox(
+                width: 66,
+                child: Column(children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(color: C.soft, borderRadius: BorderRadius.circular(14)),
+                    child: const Icon(Icons.grid_view_rounded, color: C.blue, size: 22),
+                  ),
+                  const SizedBox(height: 5),
+                  Text('المزيد', style: ts(9, FontWeight.w700, C.blue)),
+                ]),
+              ),
             );
           }
           final c = cats[i];
           return GestureDetector(
             onTap: () => go(context, CategoryScreen(c.name)),
             child: SizedBox(
-              width: 62,
+              width: 66,
               child: Column(children: [
                 Container(
-                  width: 62,
-                  height: 62,
-                  padding: const EdgeInsets.all(6),
+                  width: 56,
+                  height: 56,
+                  clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: C.line),
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: PImg(c.img, fit: BoxFit.cover),
-                  ),
+                  child: PImg(c.img),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 5),
                 Text(c.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
-                    style: ts(10, FontWeight.w700, C.ink)),
+                    style: ts(9, FontWeight.w700, C.ink)),
               ]),
             ),
           );
@@ -558,10 +543,10 @@ class _ProductScreenState extends State<ProductScreen> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       child: Row(children: [
-                        _circle(Icons.arrow_forward, () => Navigator.of(context).maybePop()),
-                        const Spacer(),
                         _circle(fav ? Icons.favorite : Icons.favorite_border, () => setState(() => fav = !fav),
                             color: fav ? C.red : C.ink),
+                        const Spacer(),
+                        _circle(Icons.arrow_forward, () => Navigator.of(context).maybePop()),
                       ]),
                     ),
                   ),
@@ -595,18 +580,21 @@ class _ProductScreenState extends State<ProductScreen> {
                   ]),
                   const SizedBox(height: 14),
                   Row(children: [
-                    Text(money(p.price), style: ts(24, FontWeight.w900, C.blue)),
-                    const SizedBox(width: 8),
-                    if (p.hasOffer)
-                      Text(money(p.oldPrice!),
-                          style: ts(14, FontWeight.w500, C.grey).copyWith(decoration: TextDecoration.lineThrough)),
-                    const Spacer(),
-                    if (p.hasOffer)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(color: const Color(0xFFFFECEC), borderRadius: BorderRadius.circular(8)),
-                        child: Text('وفر ${money(p.oldPrice! - p.price)}', style: ts(11, FontWeight.w800, C.red)),
-                      ),
+                    Expanded(
+                      child: Row(children: [
+                        Text(money(p.price), style: ts(21, FontWeight.w900, C.blue)),
+                        const SizedBox(width: 6),
+                        if (p.hasOffer)
+                          Flexible(
+                            child: Text(money(p.oldPrice!),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: ts(11, FontWeight.w500, C.grey)
+                                    .copyWith(decoration: TextDecoration.lineThrough)),
+                          ),
+                      ]),
+                    ),
+                    if (p.hasOffer) OffBadge(p.off),
                   ]),
                   const SizedBox(height: 16),
                   Text('الوصف', style: ts(14, FontWeight.w800, C.ink)),
@@ -667,10 +655,17 @@ class _ProductScreenState extends State<ProductScreen> {
           child: SafeArea(
             top: false,
             child: Row(children: [
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('الإجمالي', style: ts(10, FontWeight.w600, C.grey)),
-                Text(money(p.price * qty), style: ts(17, FontWeight.w900, C.ink)),
-              ]),
+              SizedBox(
+                width: 88,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('الإجمالي', style: ts(9, FontWeight.w600, C.grey)),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(money(p.price * qty), style: ts(16, FontWeight.w900, C.ink)),
+                  ),
+                ]),
+              ),
               const SizedBox(width: 14),
               Expanded(
                 child: PrimaryBtn(p.stock ? 'أضف إلى السلة' : 'غير متوفر حالياً',
