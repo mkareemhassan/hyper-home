@@ -1,0 +1,34 @@
+- tomato.jpg — File:Bright red tomato and cross section02.jpg — https://commons.wikimedia.org/wiki/File:Bright_red_tomato_and_cross_section02.jpg
+- banana.jpg — File:A Bunch of Bananas displayed by a roadside seller 01.jpg — https://commons.wikimedia.org/wiki/File:A_Bunch_of_Bananas_displayed_by_a_roadside_seller_01.jpg
+- milk.jpg — File:Brique de lait bleue C'est qui le Patron ?!.jpg — https://commons.wikimedia.org/wiki/File:Brique_de_lait_bleue_C%27est_qui_le_Patron_%3F!.jpg
+- oil.jpg — File:2022 sunflower oil - manufacturing dates 01.jpg — https://commons.wikimedia.org/wiki/File:2022_sunflower_oil_-_manufacturing_dates_01.jpg
+- eggs.jpg — File:6-Pack-Chicken-Eggs.jpg — https://commons.wikimedia.org/wiki/File:6-Pack-Chicken-Eggs.jpg
+- chicken.jpg — File:Chicken Kuzhi Mandi.jpg — https://commons.wikimedia.org/wiki/File:Chicken_Kuzhi_Mandi.jpg
+- detergent.jpg — File:Domalreiniger Usus farbig.jpg — https://commons.wikimedia.org/wiki/File:Domalreiniger_Usus_farbig.jpg
+- rice.jpg — File:Chow mein noodle and white rice noodle rolls on vegetarian restaurant.jpg — https://commons.wikimedia.org/wiki/File:Chow_mein_noodle_and_white_rice_noodle_rolls_on_vegetarian_restaurant.jpg
+- cucumber.jpg — File:Cucumber fresh from harvest.jpg — https://commons.wikimedia.org/wiki/File:Cucumber_fresh_from_harvest.jpg
+- grapes.jpg — File:Green Grape 3.jpg — https://commons.wikimedia.org/wiki/File:Green_Grape_3.jpg
+- orange.jpg — File:Ambersweet oranges.jpg — https://commons.wikimedia.org/wiki/File:Ambersweet_oranges.jpg
+- apple.jpg — File:Australian Red delicious apples at the store.jpg — https://commons.wikimedia.org/wiki/File:Australian_Red_delicious_apples_at_the_store.jpg
+- bread.jpg — File:Baladi bread.JPG — https://commons.wikimedia.org/wiki/File:Baladi_bread.JPG
+- water.jpg — File:Boy Scouts Wheeling Donated Water Bottles.jpg — https://commons.wikimedia.org/wiki/File:Boy_Scouts_Wheeling_Donated_Water_Bottles.jpg
+- juice.jpg — File:A person pouring an orange juice in a childs glass.jpg — https://commons.wikimedia.org/wiki/File:A_person_pouring_an_orange_juice_in_a_childs_glass.jpg
+- cheese.jpg — File:Businesses at Virginia St and Western Ave, Seattle, May 19, 1909 (LEE 215).jpeg — https://commons.wikimedia.org/wiki/File:Businesses_at_Virginia_St_and_Western_Ave,_Seattle,_May_19,_1909_(LEE_215).jpeg
+- meat.jpg — File:Assorted Raw Beef, Pork & Chicken Slices for Yakiniku.jpg — https://commons.wikimedia.org/wiki/File:Assorted_Raw_Beef,_Pork_%26_Chicken_Slices_for_Yakiniku.jpg
+- pasta.jpg — File:Handmade pasta noodles (Unsplash).jpg — https://commons.wikimedia.org/wiki/File:Handmade_pasta_noodles_(Unsplash).jpg
+- rice.jpg — File:Raw White Rice.jpg — https://commons.wikimedia.org/wiki/File:Raw_White_Rice.jpg
+- cheese.jpg — File:Liat Portal for Foodie Disorder - Nectarine slices with blue cheese and walnuts.jpg — https://commons.wikimedia.org/wiki/File:Liat_Portal_for_Foodie_Disorder_-_Nectarine_slices_with_blue_cheese_and_walnuts.jpg
+- water.jpg — File:HK TST Space Museum Soft drink vending machine Bonaqua plastic bottle water Dec-2012.JPG — https://commons.wikimedia.org/wiki/File:HK_TST_Space_Museum_Soft_drink_vending_machine_Bonaqua_plastic_bottle_water_Dec-2012.JPG
+- chicken.jpg — File:Potjevleesch in Malo-les-Bains.jpg — https://commons.wikimedia.org/wiki/File:Potjevleesch_in_Malo-les-Bains.jpg
+- juice.jpg — File:Close-up of a glass bottle of Ribbon orange juice, 2016.jpg — https://commons.wikimedia.org/wiki/File:Close-up_of_a_glass_bottle_of_Ribbon_orange_juice,_2016.jpg
+- meat.jpg — File:Steak Tartare in Dresden.jpg — https://commons.wikimedia.org/wiki/File:Steak_Tartare_in_Dresden.jpg
+- pasta.jpg — File:Macaronis.jpeg — https://commons.wikimedia.org/wiki/File:Macaronis.jpeg
+- cucumber.jpg — File:Fresh green cucumbers.jpg — https://commons.wikimedia.org/wiki/File:Fresh_green_cucumbers.jpg
+- meat.jpg — File:'Steak and ale pie' at the White Hart Inn, Moreton, Essex, England.jpg — https://commons.wikimedia.org/wiki/File:%27Steak_and_ale_pie%27_at_the_White_Hart_Inn,_Moreton,_Essex,_England.jpg
+- water.jpg — File:Water bottle 3.jpg — https://commons.wikimedia.org/wiki/File:Water_bottle_3.jpg
+- milk.jpg — File:Dg milk containers.jpg — https://commons.wikimedia.org/wiki/File:Dg_milk_containers.jpg
+- banana.jpg — File:HK fruit yellow bananas December 2021 03.jpg — https://commons.wikimedia.org/wiki/File:HK_fruit_yellow_bananas_December_2021_03.jpg
+- bread.jpg — Freshly Baked Egyptian Baladi Bread — https://commons.wikimedia.org/wiki/File:Freshly_Baked_Egyptian_Baladi_Bread.jpg (CC BY-SA)
+- chicken.jpg — spice-rubbed raw chicken — https://live.staticflickr.com/3269/2547764021_22dd5f3740_b.jpg (CC BY)
+- meat.jpg — Raw beef slices — https://commons.wikimedia.org/wiki/File:Raw_beef_slices.jpg (CC BY)
+- cheese.jpg — Feta Cheese — https://commons.wikimedia.org/wiki/File:Feta_Cheese.jpg
