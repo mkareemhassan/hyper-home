@@ -28,7 +28,7 @@ jobs:
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter build web --release --base-href "/hyper-home-preview/" --dart-define=APP_VERSION_CODE=$APP_VERSION_CODE --dart-define=APP_VERSION_NAME=$APP_VERSION_NAME
       - name: Copy version file into web build
-        run: cp version.json build/web/version.json
+        run: cp app-version.json build/web/app-version.json
       - uses: actions/upload-artifact@v4
         with:
           name: web-preview

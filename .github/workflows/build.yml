@@ -92,7 +92,7 @@ jobs:
       - name: Copy share image and version file into web build
         run: |
           cp seo/share.jpg build/web/share.jpg
-          cp version.json build/web/version.json
+          cp app-version.json build/web/app-version.json
 
       - uses: actions/upload-artifact@v4
         with:

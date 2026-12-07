@@ -12,13 +12,13 @@ import 'data.dart';
 const int kAppVersionCode = int.fromEnvironment('APP_VERSION_CODE', defaultValue: 0);
 const String kAppVersionName = String.fromEnvironment('APP_VERSION_NAME', defaultValue: '1.11');
 
-/// مكان ملف الإصدار. على الويب بنقراه من نفس الموقع اللي التطبيق شغال منه،
+/// مكان ملف الإصدار (app-version.json مش version.json بتاع Flutter نفسه). على الويب بنقراه من نفس الموقع اللي التطبيق شغال منه،
 /// وعلى الأندرويد من موقع هايبر هوم.
 String get updateFileUrl {
   const override = String.fromEnvironment('UPDATE_URL');
   if (override.isNotEmpty) return override;
-  if (kIsWeb) return Uri.base.resolve('version.json').toString();
-  return 'https://hyperhome-eg.com/version.json';
+  if (kIsWeb) return Uri.base.resolve('app-version.json').toString();
+  return 'https://hyperhome-eg.com/app-version.json';
 }
 
 class AppRelease {
