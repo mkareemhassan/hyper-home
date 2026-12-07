@@ -24,7 +24,11 @@ Future<PickedImage?> pickImageFile() {
     input.remove();
   }
 
-  input.on['cancel'].listen((_) => finish(null));
+  // بعض المتصفحات بتبعت cancel قبل ما توصّل الملف، فبنستنى شوية
+  // وبعدين نقفل — لو الملف وصل قبل كده، الاختيار بيكمل عادي.
+  input.on['cancel'].listen((_) {
+    Future.delayed(const Duration(milliseconds: 900), () => finish(null));
+  });
   input.onChange.listen((_) async {
     final files = input.files;
     if (files == null || files.isEmpty) {
