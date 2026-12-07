@@ -182,53 +182,15 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _promo() {
+    // بانر المستخدم زي ما هو: الصورة نفسها فيها العنوان والزرار والنقط والزوايا المدورة.
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      height: 150,
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFF0C3B93), Color(0xFF1450C8)], begin: Alignment.centerLeft, end: Alignment.centerRight),
-        borderRadius: BorderRadius.circular(18),
-      ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
-        child: Stack(children: [
-        Positioned(
-          left: 0,
-          top: 0,
-          bottom: 0,
-          child: SizedBox(
-            width: 158,
-            child: Image.asset('assets/banner_cart2.jpg', fit: BoxFit.cover, alignment: Alignment.center),
-          ),
+        child: AspectRatio(
+          aspectRatio: 1213 / 324,
+          child: Image.asset('assets/banner_karim.jpg', fit: BoxFit.cover, alignment: Alignment.center),
         ),
-        Positioned(
-          right: 12,
-          top: 18,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('كل احتياجاتك', style: ts(17, FontWeight.w900, Colors.white)),
-            Text('في مكان واحد', style: ts(17, FontWeight.w900, C.yellow)),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(color: C.red, borderRadius: BorderRadius.circular(6)),
-              child: Text('بأفضل الأسعار', style: ts(12, FontWeight.w800, Colors.white)),
-            ),
-          ]),
-        ),
-        Positioned(
-          right: 14,
-          bottom: 10,
-          child: Row(children: [
-            Container(width: 7, height: 7, decoration: const BoxDecoration(color: C.yellow, shape: BoxShape.circle)),
-            const SizedBox(width: 5),
-            Container(width: 6, height: 6, decoration: BoxDecoration(color: Colors.white.withOpacity(0.6), shape: BoxShape.circle)),
-            const SizedBox(width: 5),
-            Container(width: 6, height: 6, decoration: BoxDecoration(color: Colors.white.withOpacity(0.6), shape: BoxShape.circle)),
-            const SizedBox(width: 5),
-            Container(width: 6, height: 6, decoration: BoxDecoration(color: Colors.white.withOpacity(0.6), shape: BoxShape.circle)),
-          ]),
-        ),
-        ]),
       ),
     );
   }
