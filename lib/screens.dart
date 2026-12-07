@@ -187,17 +187,20 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _promo() {
-    // بانر المستخدم زي ما هو: الصورة نفسها فيها العنوان والزرار والنقط والزوايا المدورة.
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: AspectRatio(
-          aspectRatio: 1213 / 324,
-          child: Image.asset('assets/banner_karim.jpg', fit: BoxFit.cover, alignment: Alignment.center),
+    // بانر المستخدم: بعرض الشاشة من الحرف للحرف، من غير هوامش ولا كارت وراه.
+    return LayoutBuilder(builder: (context, c) {
+      final w = c.maxWidth;
+      final h = w >= 900 ? 300.0 : (w >= 600 ? 240.0 : 180.0);
+      return SizedBox(
+        width: double.infinity,
+        height: h,
+        child: Image.asset(
+          'assets/banner_karim.jpg',
+          fit: BoxFit.cover,
+          alignment: Alignment.centerRight,
         ),
-      ),
-    );
+      );
+    });
   }
 
   Widget _weeklyBanner(BuildContext context) {
