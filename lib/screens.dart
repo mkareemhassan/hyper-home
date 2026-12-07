@@ -198,7 +198,7 @@ class _HomeScreenState extends State<HomeScreen> {
           bottom: 0,
           child: SizedBox(
             width: 158,
-            child: Image.asset('assets/banner_cart.jpg', fit: BoxFit.cover, alignment: Alignment.center),
+            child: Image.asset('assets/banner_cart2.jpg', fit: BoxFit.cover, alignment: Alignment.center),
           ),
         ),
         Positioned(
