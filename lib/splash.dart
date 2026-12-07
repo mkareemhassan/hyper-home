@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'data.dart';
 
-/// سبلاش: اللوجو بيتجمع من 3 طبقات (العربية، الكلمة، الشريط) في ~1.5 ثانية.
+/// سبلاش: خلفية بيضاء، اللوجو بيكبر من 55% لـ 100% في 0.85 ثانية،
+/// يثبت لحظة، وبعدها الصفحة الرئيسية بتظهر تحته في 0.45 ثانية.
+/// ?splash=0 بيشيل السبلاش خالص (للتجربة)، ?splash=<ms> بيغير المدة الكلية.
 class SplashGate extends StatefulWidget {
   final Widget child;
   const SplashGate({super.key, required this.child});
@@ -10,18 +12,26 @@ class SplashGate extends StatefulWidget {
 }
 
 class _SplashGateState extends State<SplashGate> with SingleTickerProviderStateMixin {
+  static const int _baseMs = 1650; // 850 كبر + 350 ثبات + 450 ظهور الرئيسية
+
   late final AnimationController c;
   bool done = false;
 
   @override
   void initState() {
     super.initState();
-    final qp = int.tryParse(Uri.base.queryParameters['splash'] ?? '');
-    c = AnimationController(vsync: this, duration: Duration(milliseconds: qp ?? 1500));
-    c.addStatusListener((s) {
-      if (s == AnimationStatus.completed && mounted) setState(() => done = true);
-    });
-    c.forward();
+    final qp = Uri.base.queryParameters['splash'];
+    final ms = int.tryParse(qp ?? '');
+    final skip = qp == '0';
+    c = AnimationController(vsync: this, duration: Duration(milliseconds: ms == null || ms <= 0 ? _baseMs : ms));
+    if (skip) {
+      done = true;
+    } else {
+      c.addStatusListener((s) {
+        if (s == AnimationStatus.completed && mounted) setState(() => done = true);
+      });
+      c.forward();
+    }
   }
 
   @override
@@ -30,42 +40,40 @@ class _SplashGateState extends State<SplashGate> with SingleTickerProviderStateM
     super.dispose();
   }
 
-  Animation<double> _seg(double a, double b) =>
-      CurvedAnimation(parent: c, curve: Interval(a, b, curve: Curves.easeOutCubic));
-
   @override
   Widget build(BuildContext context) {
     if (done) return widget.child;
-    final cart = _seg(0.0, 0.45);
-    final word = _seg(0.30, 0.70);
-    final bar = _seg(0.55, 0.90);
-    return Scaffold(
-      backgroundColor: const Color(0xFF0A2C6D),
-      body: Center(
-        child: SizedBox(
-          width: 250,
-          height: 180,
-          child: AnimatedBuilder(
-            animation: c,
-            builder: (context, _) => Stack(alignment: Alignment.center, children: [
-              _layer('assets/logo_cart.png', cart.value, const Offset(-0.22, -0.05)),
-              _layer('assets/logo_word.png', word.value, const Offset(0.16, 0.0)),
-              _layer('assets/logo_bar.png', bar.value, const Offset(0.0, 0.16)),
-            ]),
-          ),
-        ),
+    // نسبة من المدة الكلية: الكبر لحد 0.515، الثبات لحد 0.727، وبعدها الرئيسية تظهر.
+    final zoom = CurvedAnimation(parent: c, curve: const Interval(0.0, 0.515, curve: Curves.easeOutCubic));
+    final reveal = CurvedAnimation(parent: c, curve: const Interval(0.727, 1.0, curve: Curves.easeInOut));
+    return Stack(children: [
+      widget.child,
+      AnimatedBuilder(
+        animation: c,
+        builder: (context, _) {
+          final scale = 0.55 + 0.45 * zoom.value + 0.2 * reveal.value;
+          return Positioned.fill(
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: (1 - reveal.value).clamp(0.0, 1.0),
+                child: Container(
+                  color: Colors.white,
+                  child: Center(
+                    child: SizedBox(
+                      width: 250,
+                      height: 180,
+                      child: Transform.scale(
+                        scale: scale,
+                        child: Image.asset(Img.logo, fit: BoxFit.contain),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
       ),
-    );
-  }
-
-  Widget _layer(String asset, double t, Offset from) {
-    final v = t.clamp(0.0, 1.0);
-    return Transform.translate(
-      offset: Offset(from.dx * 250 * (1 - v), from.dy * 180 * (1 - v)),
-      child: Opacity(
-        opacity: v,
-        child: Image.asset(asset, width: 250, height: 180, fit: BoxFit.contain),
-      ),
-    );
+    ]);
   }
 }
