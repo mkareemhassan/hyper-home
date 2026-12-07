@@ -22,7 +22,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final list = q.isEmpty
         ? products
-        : products.where((p) => p.name.contains(q) || p.cat.contains(q)).toList();
+        : searchProducts(q);
     return AnimatedBuilder(
       animation: app,
       builder: (context, _) => Center(

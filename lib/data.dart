@@ -120,6 +120,35 @@ const productsSeed = <Product>[
 List<Product> productsOf(String cat) => products.where((p) => p.cat == cat).toList();
 List<Product> get offers => products.where((p) => p.hasOffer).toList();
 
+/// أسماء إنجليزية للبحث: العميل بيكتب عربي أو إنجليزي.
+const Map<String, String> enAlias = {
+  'p01': 'tomato', 'p02': 'banana', 'p03': 'cucumber', 'p04': 'apple',
+  'p05': 'orange', 'p06': 'grapes grape', 'p07': 'milk', 'p08': 'cheese',
+  'p09': 'eggs egg', 'p10': 'meat beef', 'p11': 'chicken', 'p12': 'rice',
+  'p13': 'pasta macaroni', 'p14': 'oil sunflower', 'p15': 'water',
+  'p16': 'juice', 'p17': 'cleaner detergent', 'p18': 'bread',
+};
+
+/// تنظيف نص البحث: حروف صغيرة، من غير تشكيل ولا تطويل، وتوحيد الألف والياء والتاء المربوطة.
+String normSearch(String s) {
+  var t = s.toLowerCase().trim();
+  t = t.replaceAll(RegExp(r'[\u064B-\u0652\u0670\u0640]'), '');
+  t = t.replaceAll(RegExp('[\u0623\u0625\u0622]'), '\u0627');
+  t = t.replaceAll('\u0649', '\u064A').replaceAll('\u0629', '\u0647');
+  t = t.replaceAll(RegExp(r'\s+'), ' ');
+  return t;
+}
+
+/// البحث في الكتالوج: الاسم + القسم + الوصف + الاسم الإنجليزي.
+List<Product> searchProducts(String query) {
+  final nq = normSearch(query);
+  if (nq.isEmpty) return products;
+  return products.where((p) {
+    final hay = normSearch('${p.name} ${p.cat} ${p.desc} ${enAlias[p.id] ?? ''}');
+    return hay.contains(nq);
+  }).toList();
+}
+
 List<Product> substitutesFor(Product p) =>
     products.where((x) => x.cat == p.cat && x.id != p.id && x.stock).toList();
 

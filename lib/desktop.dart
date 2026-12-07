@@ -375,7 +375,7 @@ class _DesktopSiteState extends State<DesktopSite> {
 
   // --------------------------------- العروض ---------------------------------
   Widget _offers(BuildContext context) {
-    final list = q.isEmpty ? offers.take(5).toList() : products.where((p) => p.name.contains(q) || p.cat.contains(q)).take(5).toList();
+    final list = q.isEmpty ? offers.take(5).toList() : searchProducts(q).take(5).toList();
     return Column(key: offersKey, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         Container(
@@ -392,6 +392,17 @@ class _DesktopSiteState extends State<DesktopSite> {
         const Icon(Icons.chevron_left, size: 18, color: _topNavy),
       ]),
       const SizedBox(height: 10),
+      if (q.isNotEmpty && list.isEmpty)
+        Container(
+          padding: const EdgeInsets.symmetric(vertical: 26),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            const Icon(Icons.search_off, size: 26, color: C.grey),
+            const SizedBox(width: 10),
+            Text('مفيش منتج بالاسم ده', style: ts(13, FontWeight.w700, C.ink)),
+          ]),
+        )
+      else
       SizedBox(
         height: 262,
         child: Row(children: [
