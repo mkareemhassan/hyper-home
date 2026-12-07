@@ -113,9 +113,9 @@ class _DesktopSiteState extends State<DesktopSite> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _maxW),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             child: Row(children: [
-              SizedBox(height: 62, child: Image.asset(Img.logo, fit: BoxFit.contain)),
+              SizedBox(height: 104, child: Image.asset(Img.logo, fit: BoxFit.contain)),
               const SizedBox(width: 28),
               Expanded(
                 child: Container(
@@ -167,9 +167,14 @@ class _DesktopSiteState extends State<DesktopSite> {
                           top: -8,
                           right: -8,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                            decoration: BoxDecoration(color: C.red, borderRadius: BorderRadius.circular(9)),
-                            child: Text('${app.count}', style: ts(9, FontWeight.w800, Colors.white)),
+                            constraints: const BoxConstraints(minWidth: 19),
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: C.red,
+                              borderRadius: BorderRadius.circular(11),
+                              border: Border.all(color: Colors.white, width: 1.6),
+                            ),
+                            child: Center(child: Text('${app.count}', style: ts(10.5, FontWeight.w900, Colors.white))),
                           ),
                         ),
                     ]),
@@ -204,7 +209,7 @@ class _DesktopSiteState extends State<DesktopSite> {
           constraints: const BoxConstraints(maxWidth: _maxW),
           child: SizedBox(
             height: 48,
-            child: Row(children: [
+            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               for (int i = 0; i < items.length; i++)
                 Padding(
                   padding: const EdgeInsets.only(left: 4),
@@ -222,11 +227,14 @@ class _DesktopSiteState extends State<DesktopSite> {
                         const SizedBox(width: 7),
                         Text(items[i].$1,
                             style: ts(12.5, FontWeight.w800, i == 0 ? _topNavy : Colors.white)),
+                        if (i == 0) ...[
+                          const SizedBox(width: 3),
+                          const Icon(Icons.keyboard_arrow_down, size: 16, color: _topNavy),
+                        ],
                       ]),
                     ),
                   ),
                 ),
-              const Spacer(),
             ]),
           ),
         ),
@@ -258,7 +266,7 @@ class _DesktopSiteState extends State<DesktopSite> {
         aspectRatio: 1600 / 600,
         child: Stack(children: [
           Positioned.fill(
-            child: Image.asset('assets/banner_final.jpg', fit: BoxFit.cover, alignment: Alignment.center),
+            child: Image.asset('assets/banner_final_v2.jpg', fit: BoxFit.cover, alignment: Alignment.center),
           ),
           Positioned(
             left: 14,
@@ -271,6 +279,23 @@ class _DesktopSiteState extends State<DesktopSite> {
             top: 0,
             bottom: 0,
             child: Center(child: _arrow(Icons.chevron_right)),
+          ),
+          Positioned(
+            bottom: 12,
+            left: 0,
+            right: 0,
+            child: Align(
+              alignment: const Alignment(-0.12, 0),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                for (int i = 0; i < 4; i++)
+                  Container(
+                    width: 8,
+                    height: 8,
+                    margin: const EdgeInsets.symmetric(horizontal: 3.5),
+                    decoration: BoxDecoration(color: i == 0 ? C.yellow : Colors.white, shape: BoxShape.circle),
+                  ),
+              ]),
+            ),
           ),
         ]),
       ),
@@ -297,18 +322,18 @@ class _DesktopSiteState extends State<DesktopSite> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
       child: Row(children: [
-        // كل الأقسام معروضة في نفس الشريط — الزرار ده للتنقل السريع لصفحة الأقسام
-        _catTile(
-          label: 'جميع الأقسام',
-          icon: Icons.grid_view_rounded,
-          onTap: () => _to(catsKey),
-        ),
         for (final c in cats.take(8))
           _catTile(
             label: c.name,
             img: c.img,
             onTap: () => go(context, CategoryScreen(c.name)),
           ),
+        // زي الموكاب: خضار وفاكهة أول الشريط من اليمين، وجميع الأقسام آخره من الشمال
+        _catTile(
+          label: 'جميع الأقسام',
+          icon: Icons.grid_view_rounded,
+          onTap: () => _to(catsKey),
+        ),
       ]),
     );
   }
@@ -360,11 +385,11 @@ class _DesktopSiteState extends State<DesktopSite> {
       SizedBox(
         height: 262,
         child: Row(children: [
-          for (final p in list) ...[
-            Expanded(child: _productCard(context, p)),
-            const SizedBox(width: 10),
-          ],
           Expanded(flex: 2, child: _promoBlock(context)),
+          for (final p in list) ...[
+            const SizedBox(width: 10),
+            Expanded(child: _productCard(context, p)),
+          ],
         ]),
       ),
     ]);
@@ -439,10 +464,35 @@ class _DesktopSiteState extends State<DesktopSite> {
         gradient: const LinearGradient(colors: [_topNavy, _navBottom], begin: Alignment.topRight, end: Alignment.bottomLeft),
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-        Text('خصومات', style: ts(22, FontWeight.w900, Colors.white)),
-        Text('هائلة', style: ts(30, FontWeight.w900, C.yellow, h: 1.1)),
-        const SizedBox(height: 6),
+      child: Stack(clipBehavior: Clip.none, children: [
+        Positioned(
+          top: -2,
+          left: -2,
+          child: Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: C.red,
+              shape: BoxShape.circle,
+              boxShadow: [BoxShadow(color: C.red.withOpacity(0.4), blurRadius: 14, offset: const Offset(0, 5))],
+            ),
+            child: const Icon(Icons.alarm_rounded, size: 31, color: Colors.white),
+          ),
+        ),
+        Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+        const SizedBox(height: 40),
+        Transform.rotate(
+          angle: -0.035,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+            decoration: BoxDecoration(color: C.yellow, borderRadius: BorderRadius.circular(4)),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('خصومات', style: ts(21, FontWeight.w900, _topNavy, h: 1.05)),
+              Text('هائلة', style: ts(27, FontWeight.w900, _topNavy, h: 1.05)),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 8),
         Text('لفترة محدودة', style: ts(12, FontWeight.w700, Colors.white70)),
         const SizedBox(height: 14),
         Container(
@@ -453,6 +503,7 @@ class _DesktopSiteState extends State<DesktopSite> {
             const Icon(Icons.chevron_left, size: 16, color: _topNavy),
           ]),
         ),
+        ]),
       ]),
     );
   }
@@ -472,13 +523,14 @@ class _DesktopSiteState extends State<DesktopSite> {
           height: 74,
           padding: const EdgeInsets.symmetric(horizontal: 18),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [_topNavy, _navBottom]),
+            color: C.yellow,
             borderRadius: BorderRadius.circular(12),
+            boxShadow: [BoxShadow(color: C.yellow.withOpacity(0.35), blurRadius: 12, offset: const Offset(0, 4))],
           ),
           child: Row(children: [
-            const Icon(Icons.home, size: 26, color: C.yellow),
+            const Icon(Icons.home_rounded, size: 28, color: _topNavy),
             const SizedBox(width: 10),
-            Expanded(child: Text('هايبر هوم .. دائمًا أقرب ليك', style: ts(13, FontWeight.w900, Colors.white))),
+            Expanded(child: Text('هايبر هوم .. دائمًا أقرب ليك', style: ts(13, FontWeight.w900, _topNavy))),
           ]),
         ),
       ),

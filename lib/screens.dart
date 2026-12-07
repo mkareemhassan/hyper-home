@@ -194,7 +194,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return AspectRatio(
       aspectRatio: 1600 / 600,
       child: Image.asset(
-        'assets/banner_final.jpg',
+        'assets/banner_final_v2.jpg',
         width: double.infinity,
         fit: BoxFit.cover,
         alignment: Alignment.center,
@@ -1067,6 +1067,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     super.dispose();
   }
 
+  Widget _stepsRow() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+        child: Row(children: [
+          _stepDot(0, 'العنوان'),
+          _stepLine(0),
+          _stepDot(1, 'الدفع'),
+          _stepLine(1),
+          _stepDot(2, 'التأكيد'),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -1076,43 +1087,66 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           const TopBar('إتمام الطلب'),
           if (!app.loggedIn)
             Expanded(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.lock_outline, size: 44, color: C.blue),
-                    const SizedBox(height: 14),
-                    Text('لازم تسجل دخول عشان تكمل الطلب',
-                        textAlign: TextAlign.center, style: ts(15, FontWeight.w900, C.ink)),
-                    const SizedBox(height: 6),
-                    Text('التصفح والسلة مفتوحين لأي حد. الحساب مطلوب بس وقت الطلب.',
-                        textAlign: TextAlign.center, style: ts(11.5, FontWeight.w500, C.grey, h: 1.6)),
-                    const SizedBox(height: 18),
-                    SizedBox(
-                      width: double.infinity,
-                      child: PrimaryBtn('تسجيل الدخول', icon: Icons.login,
-                          onTap: () => go(context, const LoginScreen())),
+              child: Column(children: [
+                _stepsRow(),
+                Expanded(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(20),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: C.line),
+                            boxShadow: [
+                              BoxShadow(color: C.ink.withOpacity(0.07), blurRadius: 18, offset: const Offset(0, 6)),
+                            ],
+                          ),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            Container(
+                              width: 64,
+                              height: 64,
+                              decoration: BoxDecoration(color: C.blue.withOpacity(0.09), shape: BoxShape.circle),
+                              child: const Icon(Icons.lock_outline, size: 30, color: C.blue),
+                            ),
+                            const SizedBox(height: 16),
+                            Text('لازم تسجل دخول عشان تكمل الطلب',
+                                textAlign: TextAlign.center, style: ts(16, FontWeight.w900, C.ink)),
+                            const SizedBox(height: 8),
+                            Text('التصفح والسلة مفتوحين لأي حد. الحساب مطلوب بس وقت الطلب.',
+                                textAlign: TextAlign.center, style: ts(12, FontWeight.w500, C.grey, h: 1.7)),
+                            const SizedBox(height: 22),
+                            SizedBox(
+                              width: double.infinity,
+                              child: PrimaryBtn('تسجيل الدخول', icon: Icons.login,
+                                  onTap: () => go(context, const LoginScreen())),
+                            ),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 46,
+                              child: OutlinedButton(
+                                onPressed: () => go(context, const SignupScreen()),
+                                style: OutlinedButton.styleFrom(
+                                  side: BorderSide(color: C.blue.withOpacity(0.35)),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                                child: Text('مفيش حساب؟ اعمل حساب جديد', style: ts(12.5, FontWeight.w800, C.blue)),
+                              ),
+                            ),
+                          ]),
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 10),
-                    GestureDetector(
-                      onTap: () => go(context, const SignupScreen()),
-                      child: Text('مفيش حساب؟ اعمل حساب جديد', style: ts(12, FontWeight.w800, C.blue)),
-                    ),
-                  ]),
+                  ),
                 ),
-              ),
+              ]),
             )
           else ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: Row(children: [
-              _stepDot(0, 'العنوان'),
-              _stepLine(0),
-              _stepDot(1, 'الدفع'),
-              _stepLine(1),
-              _stepDot(2, 'التأكيد'),
-            ]),
-          ),
+          _stepsRow(),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
