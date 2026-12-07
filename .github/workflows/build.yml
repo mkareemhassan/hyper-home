@@ -87,12 +87,14 @@ jobs:
 
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter build apk --release --dart-define=APP_VERSION_CODE=$APP_VERSION_CODE --dart-define=APP_VERSION_NAME=$APP_VERSION_NAME
       - run: flutter build apk --release --split-per-abi --dart-define=APP_VERSION_CODE=$APP_VERSION_CODE --dart-define=APP_VERSION_NAME=$APP_VERSION_NAME
       - run: flutter build web --release --base-href "/" --dart-define=APP_VERSION_CODE=$APP_VERSION_CODE --dart-define=APP_VERSION_NAME=$APP_VERSION_NAME
-      - name: Copy share image and version file into web build
+      - name: Copy share image, version file and APK into web build
         run: |
           cp seo/share.jpg build/web/share.jpg
           cp app-version.json build/web/app-version.json
+          cp build/app/outputs/flutter-apk/app-release.apk build/web/app.apk
 
       - uses: actions/upload-artifact@v4
         with:
