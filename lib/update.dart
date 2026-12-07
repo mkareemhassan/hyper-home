@@ -33,7 +33,13 @@ class AppRelease {
 /// بترجع null والتطبيق بيكمل عادي من غير ما يقف.
 Future<AppRelease?> fetchRelease() async {
   try {
-    final r = await http.get(Uri.parse(updateFileUrl)).timeout(const Duration(seconds: 6));
+    // بنكسر الكاش: الملف صغير وبيتغير كل إصدار، والكاش بيدي نسخة قديمة
+    final base = Uri.parse(updateFileUrl);
+    final u = base.replace(queryParameters: {
+      ...base.queryParameters,
+      't': '${DateTime.now().millisecondsSinceEpoch}',
+    });
+    final r = await http.get(u, headers: {'cache-control': 'no-cache'}).timeout(const Duration(seconds: 6));
     if (r.statusCode != 200) return null;
     final m = jsonDecode(utf8.decode(r.bodyBytes));
     if (m is! Map) return null;
