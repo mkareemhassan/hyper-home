@@ -89,18 +89,9 @@ class _ShellState extends State<Shell> {
                 child: Row(children: [
                   Expanded(child: _tab(0, Icons.home_outlined, Icons.home, 'الرئيسية')),
                   Expanded(child: _tab(1, Icons.receipt_long_outlined, Icons.receipt_long, 'طلباتي')),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 30),
-                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                          decoration: BoxDecoration(color: C.yellow, borderRadius: BorderRadius.circular(8)),
-                          child: Text('تسوق الآن', style: ts(9, FontWeight.w800, C.ink)),
-                        ),
-                      ]),
-                    ),
-                  ),
+                  // خانة النص الأصفر اللي كانت تحت زرار السلة اتشالت:
+                  // كانت بتطلع من تحت الدايره، والليبل كان مستخبي وراها.
+                  const Expanded(child: SizedBox(height: 68)),
                   Expanded(child: _tab(3, Icons.headset_mic_outlined, Icons.headset_mic, 'الدعم')),
                   Expanded(child: _tab(4, Icons.more_horiz, Icons.more_horiz, 'المزيد')),
                 ]),

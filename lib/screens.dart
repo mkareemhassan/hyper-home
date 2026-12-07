@@ -152,12 +152,14 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ]),
         Positioned(
-          top: top - 2,
+          top: top + 7,
           left: 0,
           right: 0,
           child: IgnorePointer(
             child: Center(
-              child: SizedBox(width: 134, height: 96, child: Image.asset(Img.logo, fit: BoxFit.contain)),
+              // اللوجو لازم يفضل جوه الشريط الأزرق: 62 ارتفاع والبار 76،
+              // فمفيش جزء منه ينزل على خانة البحث تحت.
+              child: SizedBox(width: 90, height: 62, child: Image.asset(Img.logo, fit: BoxFit.contain)),
             ),
           ),
         ),
@@ -753,6 +755,25 @@ class _ProductScreenState extends State<ProductScreen> {
                     const SizedBox(width: 10),
                     _trust(Icons.payments_outlined, 'دفع عند الاستلام'),
                   ]),
+                  Builder(builder: (context) {
+                    final sim = productsOf(p.cat).where((x) => x.id != p.id).take(8).toList();
+                    if (sim.isEmpty) return const SizedBox.shrink();
+                    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const SizedBox(height: 22),
+                      Text('منتجات مشابهة', style: ts(14, FontWeight.w800, C.ink)),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        height: 226,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: sim.length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 12),
+                          itemBuilder: (c, i) => SizedBox(width: 150, child: ProductCard(sim[i])),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                    ]);
+                  }),
                 ]),
               ),
             ],
