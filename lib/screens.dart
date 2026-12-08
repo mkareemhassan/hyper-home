@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'customer.dart';
 import 'data.dart';
 import 'state.dart';
@@ -1708,6 +1710,7 @@ class SupportScreen extends StatelessWidget {
               ]),
             ),
             const SizedBox(height: 14),
+            _emailTile(context),
             _tile(Icons.call_outlined, 'اتصل بالدعم', 'هيتضاف رقم الدعم هنا'),
             _tile(Icons.chat_bubble_outline, 'واتساب', 'هيتضاف رقم الواتساب هنا'),
             _tile(Icons.question_answer_outlined, 'الأسئلة الشائعة', 'التوصيل، الاسترجاع، الدفع'),
@@ -1718,6 +1721,68 @@ class SupportScreen extends StatelessWidget {
           ]),
         ),
       ]),
+    );
+  }
+
+  static const String _supportEmail = 'info@hyperhome-eg.com';
+
+  Future<void> _openEmail() async {
+    try {
+      await launchUrl(Uri(scheme: 'mailto', path: _supportEmail), mode: LaunchMode.externalApplication);
+    } catch (_) {}
+  }
+
+  Widget _emailTile(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: C.line),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: _openEmail,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: C.soft, borderRadius: BorderRadius.circular(12)),
+              child: const Icon(Icons.mail_outline, size: 20, color: C.blue),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('الإيميل', style: ts(13, FontWeight.w800, C.ink)),
+                const SizedBox(height: 2),
+                Text(_supportEmail, style: ts(10, FontWeight.w500, C.grey)),
+              ]),
+            ),
+            GestureDetector(
+              onTap: () async {
+                await Clipboard.setData(const ClipboardData(text: _supportEmail));
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text('تم نسخ الإيميل', style: ts(12, FontWeight.w700, Colors.white)),
+                  behavior: SnackBarBehavior.floating,
+                  backgroundColor: C.ink,
+                ));
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(color: C.soft, borderRadius: BorderRadius.circular(10)),
+                child: Row(children: [
+                  const Icon(Icons.copy_rounded, size: 14, color: C.blue),
+                  const SizedBox(width: 4),
+                  Text('نسخ', style: ts(10.5, FontWeight.w800, C.blue)),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 
