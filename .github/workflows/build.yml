@@ -115,6 +115,7 @@ jobs:
         run: |
           cp web_icons/favicon.png web/favicon.png
           cp web_icons/favicon-16.png web/favicon-16.png
+          cp web_icons/favicon-48.png web/favicon-48.png
           cp web_icons/apple-touch-icon.png web/apple-touch-icon.png
           mkdir -p web/icons
           cp web_icons/Icon-192.png web/icons/Icon-192.png
@@ -145,6 +146,7 @@ jobs:
                             '  <link rel="apple-touch-icon" href="apple-touch-icon.png">\n'
                             '  <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">\n'
                             '  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">\n'
+                            '  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">\n'
                             '  <meta name="theme-color" content="#132d7a">')
               open(p, 'w', encoding='utf-8').write(s)
           print('web icons + manifest applied')

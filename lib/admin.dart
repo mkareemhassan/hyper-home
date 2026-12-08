@@ -60,6 +60,8 @@ class AOrder {
   final int items;
   String status;
   String? courier;
+  /// وقت الطلب الحقيقي من السيرفر، بيتستخدم في عمود "آخر طلب" في شاشة العملاء.
+  final DateTime? at;
   AOrder({
     required this.no,
     required this.customer,
@@ -69,6 +71,7 @@ class AOrder {
     required this.items,
     required this.status,
     this.courier,
+    this.at,
   });
 }
 
@@ -239,6 +242,7 @@ class AdminState extends ChangeNotifier {
           items: count,
           status: _arFromDb((o['status'] ?? '').toString()),
           courier: o['couriers'] is Map ? ((o['couriers'] as Map)['name'] ?? '').toString() : null,
+          at: created,
         ));
       }
       // عدد طلبات كل مندوب النهاردة بيتحسب من الطلبات نفسها،
@@ -582,7 +586,7 @@ class _AdminLoginState extends State<AdminLogin> {
                   Text('دخول فريق المتجر', textAlign: TextAlign.center, style: ts(12, FontWeight.w600, C.grey)),
                   const SizedBox(height: 22),
                   _label('الإيميل'),
-                  _input(email, 'admin@hyperhome.eg', false),
+                  _input(email, 'info@hyperhome-eg.com', false),
                   const SizedBox(height: 14),
                   _label('كلمة المرور'),
                   _input(pass, '••••••', hide),
@@ -1409,7 +1413,8 @@ class _AdminHomeState extends State<AdminHome> {
                     style: ts(12, FontWeight.w600, C.grey)),
               )
             : _tableWrap([
-                _headRow(['الموبايل', 'الاسم', 'تاريخ التسجيل', 'إجراءات'], flexes: [26, 30, 24, 20]),
+                _headRow(['الموبايل', 'الاسم', 'تاريخ التسجيل', 'الطلبات', 'آخر طلب', 'إجراءات'],
+                    flexes: [22, 26, 18, 10, 16, 22]),
                 for (final c in admin.customers) _customerRow(c),
               ]),
       ),
@@ -1419,15 +1424,30 @@ class _AdminHomeState extends State<AdminHome> {
   Widget _customerRow(ACustomer c) {
     final d = c.createdAt.toLocal();
     final date = '${d.day}/${d.month}/${d.year}';
+    // عدد طلبات العميل وآخر طلب بيتحسبوا من الطلبات المحمّلة، مطابقةً برقم الموبايل.
+    final mine = admin.orders.where((o) => o.phone == c.phone).toList();
+    DateTime? lastAt;
+    for (final o in mine) {
+      final t = o.at;
+      if (t != null && (lastAt == null || t.isAfter(lastAt))) lastAt = t;
+    }
+    final lastTxt = lastAt == null
+        ? '—'
+        : '${lastAt.toLocal().day}/${lastAt.toLocal().month}/${lastAt.toLocal().year}';
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
       decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
       child: Row(children: [
-        Expanded(flex: 26, child: Text(c.phone, style: ts(12.5, FontWeight.w800, C.ink))),
-        Expanded(flex: 30, child: Text(c.name.isEmpty ? '—' : c.name, style: ts(12, FontWeight.w600, C.ink))),
-        Expanded(flex: 24, child: Text(date, style: ts(11.5, FontWeight.w600, C.grey))),
+        Expanded(flex: 22, child: Text(c.phone, style: ts(12.5, FontWeight.w800, C.ink))),
+        Expanded(flex: 26, child: Text(c.name.isEmpty ? '—' : c.name, style: ts(12, FontWeight.w600, C.ink))),
+        Expanded(flex: 18, child: Text(date, style: ts(11.5, FontWeight.w600, C.grey))),
         Expanded(
-          flex: 20,
+          flex: 10,
+          child: Text('${mine.length}', style: ts(12.5, FontWeight.w800, mine.isEmpty ? C.grey : C.blue)),
+        ),
+        Expanded(flex: 16, child: Text(lastTxt, style: ts(11.5, FontWeight.w600, C.grey))),
+        Expanded(
+          flex: 22,
           child: Align(
             alignment: Alignment.centerRight,
             child: GestureDetector(
