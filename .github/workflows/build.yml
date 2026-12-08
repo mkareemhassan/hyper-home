@@ -208,6 +208,7 @@ jobs:
           cp seo/share.jpg build/web/share.jpg
           cp app-version.json build/web/app-version.json
           cp build/app/outputs/flutter-apk/app-release.apk build/web/app.apk
+          if [ -f ipa/app.ipa ]; then cp ipa/app.ipa build/web/app.ipa; echo "ipa copied"; else echo "::warning::ipa/app.ipa missing"; fi
 
       - uses: actions/upload-artifact@v4
         with:
