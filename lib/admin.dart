@@ -51,6 +51,35 @@ class AProduct {
       : (((oldPrice! - price) / oldPrice!) * 100).round();
 }
 
+/// نسخة المعاينة بس (بتتبني بـ --dart-define): بتفتح اللوحة من غير تسجيل دخول
+/// وبتضيف طلبات تجريبية فوق بيانات السيرفر عشان الشكل يبان. مش بتتطبق على النسخة الحقيقية.
+const bool kPreviewAutoLogin = bool.fromEnvironment('PREVIEW_AUTOLOGIN');
+const bool kDemoSales = bool.fromEnvironment('DEMO_SALES');
+
+/// صنف داخل طلب: اسم المنتج والكمية وسعر الوحدة.
+class AItem {
+  final String name;
+  final int qty;
+  final int price;
+  const AItem(this.name, this.qty, this.price);
+}
+
+/// يوم في رسم المبيعات.
+class SalesDay {
+  final String label;
+  final int total;
+  final bool today;
+  const SalesDay(this.label, this.total, this.today);
+}
+
+/// منتج في قائمة الأكثر مبيعًا.
+class TopProduct {
+  final String name;
+  final int qty;
+  final int revenue;
+  const TopProduct(this.name, this.qty, this.revenue);
+}
+
 class AOrder {
   final int no;
   final String customer;
@@ -62,6 +91,8 @@ class AOrder {
   String? courier;
   /// وقت الطلب الحقيقي من السيرفر، بيتستخدم في عمود "آخر طلب" في شاشة العملاء.
   final DateTime? at;
+  /// أصناف الطلب — منها بتحسب شاشة المبيعات الأكثر مبيعًا.
+  final List<AItem> lines;
   AOrder({
     required this.no,
     required this.customer,
@@ -72,6 +103,7 @@ class AOrder {
     required this.status,
     this.courier,
     this.at,
+    this.lines = const [],
   });
 }
 
@@ -139,20 +171,47 @@ class AdminState extends ChangeNotifier {
   final List<ACourier> couriers = [];
   final List<ACustomer> customers = [];
   final List<ACoupon> coupons = [];
+  /// نسخة من طلبات الديمو، بتستخدم في نسخة المعاينة (DEMO_SALES) بس.
+  List<AOrder> _seedOrders = const [];
 
   AdminState() {
     for (final p in products) {
       items.add(AProduct(id: p.id, name: p.name, cat: p.cat, img: p.img, unit: p.unit, price: p.price, oldPrice: p.oldPrice, stock: p.stock));
     }
     categories.addAll(cats);
-    orders.addAll([
-      AOrder(no: 10259, customer: 'كريم حسن', phone: '01206824928', time: 'اليوم 9:04 ص', total: 35, items: 1, status: 'جديد'),
-      AOrder(no: 10258, customer: 'منى سعيد', phone: '01001234567', time: 'اليوم 8:40 ص', total: 140, items: 4, status: 'جاري التحضير'),
-      AOrder(no: 10257, customer: 'أحمد فتحي', phone: '01112223334', time: 'اليوم 8:12 ص', total: 96, items: 3, status: 'مع المندوب'),
-      AOrder(no: 10256, customer: 'سارة إبراهيم', phone: '01223334445', time: 'اليوم 7:55 ص', total: 210, items: 6, status: 'في الطريق'),
-      AOrder(no: 10255, customer: 'يوسف عادل', phone: '01098887766', time: 'أمس 9:30 م', total: 78, items: 2, status: 'تم التسليم'),
-      AOrder(no: 10254, customer: 'هالة محمود', phone: '01115556677', time: 'أمس 8:10 م', total: 320, items: 5, status: 'تم التسليم'),
-    ]);
+    // طلبات تجريبية على آخر ٧ أيام: الرسم البياني والأكثر مبيعًا محتاجين تاريخ،
+    // والطلبات دي بتتبني من غير سيرفر عشان الديمو يبان كامل.
+    DateTime ago(int d, int h, int m) {
+      final n = DateTime.now();
+      return DateTime(n.year, n.month, n.day, h, m).subtract(Duration(days: d));
+    }
+    void demoOrder(int no, String cust, String phone, int total, String status, int d, int h, int m, List<AItem> lines) {
+      final at = ago(d, h, m);
+      orders.add(AOrder(
+        no: no,
+        customer: cust,
+        phone: phone,
+        time: _fmtTime(at),
+        total: total,
+        items: lines.fold<int>(0, (a, e) => a + e.qty),
+        status: status,
+        at: at,
+        lines: lines,
+      ));
+    }
+    demoOrder(10259, 'كريم حسن', '01206824928', 35, 'جديد', 0, 9, 4, const [AItem('عيش بلدي', 5, 7)]);
+    demoOrder(10258, 'منى سعيد', '01001234567', 140, 'جاري التحضير', 0, 8, 40, const [AItem('لبن جهينة ١ لتر', 2, 38), AItem('بيض بلدي', 1, 64)]);
+    demoOrder(10257, 'أحمد فتحي', '01112223334', 96, 'مع المندوب', 0, 8, 12, const [AItem('أرز مصري ١ كيلو', 1, 32), AItem('سكر ١ كيلو', 2, 32)]);
+    demoOrder(10256, 'سارة إبراهيم', '01223334445', 210, 'في الطريق', 0, 7, 55, const [AItem('فراخ طازة ١ كيلو', 1, 120), AItem('لحمة كندوز ١ كيلو', 1, 90)]);
+    demoOrder(10255, 'يوسف عادل', '01098887766', 78, 'تم التسليم', 1, 21, 30, const [AItem('جبنة بيضاء ٥٠٠ جرام', 1, 46), AItem('عيش فينو', 4, 8)]);
+    demoOrder(10254, 'هالة محمود', '01115556677', 252, 'تم التسليم', 1, 20, 10, const [AItem('زيت عافية ١ لتر', 2, 62), AItem('أرز مصري ١ كيلو', 2, 32), AItem('سكر ١ كيلو', 2, 32)]);
+    demoOrder(10253, 'محمد سيد', '01001112223', 140, 'تم التسليم', 2, 19, 20, const [AItem('لبن جهينة ١ لتر', 2, 38), AItem('بيض بلدي', 1, 64)]);
+    demoOrder(10252, 'نورهان علي', '01277778888', 268, 'تم التسليم', 3, 18, 5, const [AItem('فراخ طازة ١ كيلو', 2, 120), AItem('عيش بلدي', 4, 7)]);
+    demoOrder(10251, 'عمرو خالد', '01144445555', 96, 'تم التسليم', 3, 12, 40, const [AItem('سكر ١ كيلو', 3, 32)]);
+    demoOrder(10250, 'دعاء مصطفى', '01066667777', 400, 'تم التسليم', 4, 17, 30, const [AItem('لحمة كندوز ١ كيلو', 2, 90), AItem('زيت عافية ١ لتر', 2, 62), AItem('أرز مصري ١ كيلو', 2, 32), AItem('عيش فينو', 4, 8)]);
+    demoOrder(10249, 'إسلام رجب', '01233334444', 120, 'تم التسليم', 5, 16, 10, const [AItem('جبنة بيضاء ٥٠٠ جرام', 2, 46), AItem('عيش بلدي', 4, 7)]);
+    demoOrder(10248, 'منال حسن', '01199990000', 380, 'تم التسليم', 6, 15, 0, const [AItem('فراخ طازة ١ كيلو', 2, 120), AItem('لبن جهينة ١ لتر', 2, 38), AItem('بيض بلدي', 1, 64)]);
+    _seedOrders = List<AOrder>.from(orders);
     couriers.addAll([
       ACourier(name: 'محمد عبد الله', phone: '0100 000 0000', vehicle: 'موتوسيكل - ٣٤٥٦', orders: 3),
       ACourier(name: 'مصطفى كامل', phone: '0111 222 3344', vehicle: 'موتوسيكل - ١٢٩٠', orders: 1),
@@ -183,6 +242,14 @@ class AdminState extends ChangeNotifier {
 
   /// يقرأ كل حاجة من السيرفر. لو فشل، بيسيب الديمو زي ما هو.
   Future<void> loadServer() async {
+    await loadVisits();
+    if (kDemoSales) {
+      const vals = [96, 121, 88, 143, 167, 132, 47];
+      final days = last7;
+      visitsTotal = 1268;
+      visitsToday = vals.last;
+      visitWeek = [for (var i = 0; i < days.length; i++) SalesDay(days[i].label, vals[i], days[i].today)];
+    }
     final d = await remote.adminLoad();
     if (d == null) {
       live = false;
@@ -231,6 +298,15 @@ class AdminState extends ChangeNotifier {
       orders.clear();
       for (final o in ordRows) {
         final its = (o['order_items'] as List?) ?? const [];
+        final lines = <AItem>[];
+        for (final e in its) {
+          final m = e as Map;
+          lines.add(AItem(
+            (m['product_name'] ?? '').toString(),
+            (((m['quantity'] as num?) ?? 0)).toInt(),
+            ((m['unit_price'] as num?) ?? 0).round(),
+          ));
+        }
         final count = its.fold<int>(0, (a, e) => a + (((e as Map)['quantity'] as num?) ?? 0).toInt());
         final created = DateTime.tryParse((o['created_at'] ?? '').toString()) ?? DateTime.now();
         orders.add(AOrder(
@@ -243,8 +319,11 @@ class AdminState extends ChangeNotifier {
           status: _arFromDb((o['status'] ?? '').toString()),
           courier: o['couriers'] is Map ? ((o['couriers'] as Map)['name'] ?? '').toString() : null,
           at: created,
+          lines: lines,
         ));
       }
+      // نسخة المعاينة بس: طلبات الديمو بتتضاف فوق بيانات السيرفر عشان الشكل يبان.
+      if (kDemoSales) orders.addAll(_seedOrders);
       // عدد طلبات كل مندوب النهاردة بيتحسب من الطلبات نفسها،
       // مش رقم ثابت — قبل كده كان دايمًا ٠.
       for (final c in couriers) {
@@ -357,6 +436,84 @@ class AdminState extends ChangeNotifier {
   int get todayOrders => orders.where(_isToday).length;
 
   int get todayRevenue => orders.where(_isToday).fold(0, (a, o) => a + o.total);
+
+  // ---------------------------- أرقام شاشة المبيعات ----------------------------
+
+  /// إجمالي المبيعات من كل الطلبات اللي على اللوحة.
+  int get totalRevenue => orders.fold(0, (a, o) => a + o.total);
+
+  /// عدد الطلبات اللي دخلت في الحساب.
+  int get ordersCount => orders.length;
+
+  /// متوسط قيمة الطلب.
+  int get avgOrder => orders.isEmpty ? 0 : (totalRevenue / orders.length).round();
+
+  /// إجمالي مبيعات كل يوم من آخر ٧ أيام، الأقدم الأول.
+  List<SalesDay> get last7 {
+    const arDays = ['الأحد', 'الاتنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final out = <SalesDay>[];
+    for (var i = 6; i >= 0; i--) {
+      final d = today.subtract(Duration(days: i));
+      final total = orders.where((o) {
+        final at = o.at;
+        if (at == null) return i == 0; // طلب من غير تاريخ = النهاردة
+        final l = at.toLocal();
+        return l.year == d.year && l.month == d.month && l.day == d.day;
+      }).fold<int>(0, (a, o) => a + o.total);
+      out.add(SalesDay(arDays[d.weekday % 7], total, i == 0));
+    }
+    return out;
+  }
+
+  // ------------------------------ الزيارات ------------------------------
+
+  int visitsToday = 0;
+  int visitsTotal = 0;
+  List<SalesDay> visitWeek = const [];
+
+  static const _arDays = ['الأحد', 'الاتنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+  /// بيقرأ عدّاد الزيارات من السيرفر.
+  Future<void> loadVisits() async {
+    final vs = await remote.visitStats();
+    if (vs == null) return;
+    visitsToday = ((vs['today'] as num?) ?? 0).toInt();
+    visitsTotal = ((vs['total'] as num?) ?? 0).toInt();
+    final rows = (vs['days'] as List?) ?? const [];
+    final list = <SalesDay>[];
+    for (final r in rows) {
+      final m = r as Map;
+      final ds = (m['d'] ?? '').toString();
+      final dt = DateTime.tryParse(ds);
+      list.add(SalesDay(dt == null ? ds : _arDays[dt.weekday % 7], ((m['c'] as num?) ?? 0).toInt(), false));
+    }
+    if (list.isNotEmpty) {
+      final last = list.last;
+      list[list.length - 1] = SalesDay(last.label, last.total, true);
+    }
+    visitWeek = list;
+    notifyListeners();
+  }
+
+  /// أكتر ٥ منتجات مبيعًا بالكمية، ومنهم إيراد كل منتج.
+  List<TopProduct> get topProducts {
+    final m = <String, TopProduct>{};
+    for (final o in orders) {
+      for (final it in o.lines) {
+        if (it.name.isEmpty) continue;
+        final cur = m[it.name];
+        m[it.name] = TopProduct(
+          it.name,
+          (cur?.qty ?? 0) + it.qty,
+          (cur?.revenue ?? 0) + it.qty * it.price,
+        );
+      }
+    }
+    final list = m.values.toList()..sort((a, b) => b.qty.compareTo(a.qty));
+    return list.take(5).toList();
+  }
 
   /// التعديل مقفول طول ما السيرفر مش راد: الشاشة ساعتها بتعرض بيانات وهمية،
   /// وأي تغيير فيها بيضيع، فبنمنعه بدل ما اللي شغال عليها يفتكر إنه عدل حاجة حقيقية.
@@ -544,7 +701,7 @@ class AdminGate extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: admin,
-      builder: (context, _) => admin.logged ? const AdminHome() : const AdminLogin(),
+      builder: (context, _) => (admin.logged || kPreviewAutoLogin) ? const AdminHome() : const AdminLogin(),
     );
   }
 }
@@ -689,8 +846,8 @@ class _AdminHomeState extends State<AdminHome> {
     _poll?.cancel();
     super.dispose();
   }
-  static const names = ['الطلبات', 'المنتجات', 'الأقسام', 'المناديب', 'العملاء', 'الكوبونات'];
-  static const icons = [Icons.receipt_long_outlined, Icons.inventory_2_outlined, Icons.category_outlined, Icons.delivery_dining_outlined, Icons.people_outline, Icons.local_offer_outlined];
+  static const names = ['المبيعات', 'الطلبات', 'المنتجات', 'الأقسام', 'المناديب', 'العملاء', 'الكوبونات'];
+  static const icons = [Icons.insights_outlined, Icons.receipt_long_outlined, Icons.inventory_2_outlined, Icons.category_outlined, Icons.delivery_dining_outlined, Icons.people_outline, Icons.local_offer_outlined];
 
   @override
   Widget build(BuildContext context) {
@@ -766,15 +923,17 @@ class _AdminHomeState extends State<AdminHome> {
 
   Widget _page() {
     switch (section) {
-      case 1:
-        return _productsPage();
+      case 0:
+        return _salesPage();
       case 2:
-        return _catsPage();
+        return _productsPage();
       case 3:
-        return _couriersPage();
+        return _catsPage();
       case 4:
-        return _customersPage();
+        return _couriersPage();
       case 5:
+        return _customersPage();
+      case 6:
         return _couponsPage();
       default:
         return _ordersPage();
@@ -877,7 +1036,7 @@ class _AdminHomeState extends State<AdminHome> {
           const SizedBox(width: 9),
           Text(names[i], style: ts(13, FontWeight.w700, on ? Colors.white : Colors.white70)),
           const Spacer(),
-          if (i == 0)
+          if (names[i] == 'الطلبات')
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
               decoration: BoxDecoration(color: on ? Colors.white : C.yellow, borderRadius: BorderRadius.circular(8)),
@@ -935,6 +1094,170 @@ class _AdminHomeState extends State<AdminHome> {
         ),
       ]),
     );
+  }
+
+  // ---------------------------------- المبيعات ----------------------------------
+
+  Widget _salesPage() {
+    final days = admin.last7;
+    final top = admin.topProducts;
+    final noOrders = admin.ordersCount == 0;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _pageHead('المبيعات', 'مبيعات المحل من الطلبات اللي على اللوحة'),
+      if (kDemoSales) ...[
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: C.yellow.withOpacity(0.22),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: C.yellow),
+          ),
+          child: Row(children: [
+            const Icon(Icons.science_outlined, size: 16, color: C.ink),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text('نسخة معاينة: الأرقام دي تجريبية للعرض، مش مبيعات حقيقية',
+                  style: ts(11.5, FontWeight.w700, C.ink)),
+            ),
+          ]),
+        ),
+      ],
+      const SizedBox(height: 16),
+      LayoutBuilder(builder: (context, c) {
+        final w = c.maxWidth >= 430 ? 190.0 : (c.maxWidth - 12) / 2;
+        return Wrap(spacing: 12, runSpacing: 12, children: [
+          _stat('مبيعات النهاردة', money(admin.todayRevenue), const Color(0xFF1E9E5A), Icons.payments_outlined, width: w),
+          _stat('إجمالي المبيعات', money(admin.totalRevenue), C.blue, Icons.account_balance_wallet_outlined, width: w),
+          _stat('عدد الطلبات', '${admin.ordersCount}', const Color(0xFFB8791A), Icons.receipt_long_outlined, width: w),
+          _stat('متوسط الطلب', money(admin.avgOrder), const Color(0xFF7A3FB8), Icons.show_chart, width: w),
+        ]);
+      }),
+      const SizedBox(height: 16),
+      _panel(
+        title: 'مبيعات آخر ٧ أيام',
+        child: noOrders ? _salesEmpty() : _salesChart(days),
+      ),
+      const SizedBox(height: 16),
+      _panel(
+        title: 'الأكثر مبيعًا',
+        child: top.isEmpty ? _salesEmpty() : _topList(top),
+      ),
+      const SizedBox(height: 16),
+      _panel(
+        title: 'الزيارات',
+        child: Column(children: [
+          Row(children: [
+            _miniStat('زيارات النهاردة', '${admin.visitsToday}'),
+            _miniStat('إجمالي الزيارات', '${admin.visitsTotal}'),
+            _miniStat('آخر ٧ أيام', '${admin.visitWeek.fold<int>(0, (a, d) => a + d.total)}'),
+          ]),
+          const SizedBox(height: 16),
+          if (admin.visitWeek.isEmpty)
+            _salesEmpty()
+          else
+            _salesChart(admin.visitWeek, color: const Color(0xFF0E8C8C)),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _miniStat(String label, String value) {
+    return Expanded(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(value, style: ts(17, FontWeight.w900, C.ink)),
+        const SizedBox(height: 2),
+        Text(label, style: ts(10.5, FontWeight.w600, C.grey)),
+      ]),
+    );
+  }
+
+  Widget _salesEmpty() {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 26),
+      alignment: Alignment.center,
+      child: Column(children: [
+        const Icon(Icons.bar_chart_rounded, size: 30, color: C.grey),
+        const SizedBox(height: 8),
+        Text('لسه مفيش طلبات مسجلة', style: ts(13, FontWeight.w800, C.ink)),
+        const SizedBox(height: 4),
+        Text('أول ما الطلبات تيجي، الأرقام والرسم البياني هيظهروا هنا.',
+            textAlign: TextAlign.center, style: ts(11.5, FontWeight.w600, C.grey)),
+      ]),
+    );
+  }
+
+  Widget _salesChart(List<SalesDay> days, {Color? color}) {
+    final base = color ?? C.blue;
+    final peak = days.fold<int>(1, (a, d) => d.total > a ? d.total : a);
+    return SizedBox(
+      height: 190,
+      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        for (final d in days)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                Text(d.total == 0 ? '—' : '${d.total}',
+                    style: ts(10.5, FontWeight.w800, d.today ? base : C.grey)),
+                const SizedBox(height: 6),
+                Container(
+                  height: 16 + (110 * d.total / peak),
+                  decoration: BoxDecoration(
+                    color: d.today ? base : base.withOpacity(0.30),
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(9)),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(d.label, style: ts(10.5, FontWeight.w700, d.today ? base : C.grey)),
+              ]),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  Widget _topList(List<TopProduct> top) {
+    final maxQty = top.first.qty == 0 ? 1 : top.first.qty;
+    return Column(children: [
+      for (var i = 0; i < top.length; i++)
+        Padding(
+          padding: EdgeInsets.only(top: i == 0 ? 0 : 12),
+          child: Row(children: [
+            Container(
+              width: 24,
+              height: 24,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: i == 0 ? C.blue : C.blue.withOpacity(0.10),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text('${i + 1}', style: ts(11, FontWeight.w900, i == 0 ? Colors.white : C.blue)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(top[i].name, style: ts(12.5, FontWeight.w800, C.ink)),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: top[i].qty / maxQty,
+                    minHeight: 7,
+                    backgroundColor: C.line,
+                    valueColor: AlwaysStoppedAnimation<Color>(i == 0 ? C.blue : C.blue.withOpacity(0.45)),
+                  ),
+                ),
+              ]),
+            ),
+            const SizedBox(width: 12),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text('${top[i].qty} قطعة', style: ts(11.5, FontWeight.w800, C.ink)),
+              Text(money(top[i].revenue), style: ts(10.5, FontWeight.w600, C.grey)),
+            ]),
+          ]),
+        ),
+    ]);
   }
 
   // ---------------------------------- الطلبات ----------------------------------
@@ -2142,9 +2465,9 @@ class _AdminHomeState extends State<AdminHome> {
     ]);
   }
 
-  Widget _stat(String label, String value, Color color, IconData icon) {
+  Widget _stat(String label, String value, Color color, IconData icon, {double width = 190}) {
     return Container(
-      width: 190,
+      width: width,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
       child: Row(children: [

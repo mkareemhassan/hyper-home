@@ -15,6 +15,8 @@ Future<void> main() async {
   await app.initAuth();
   // السيرفر الحقيقي: لو وصل، المنتجات تيجي من الداتابيز؛ لو لأ، الديمو شغال
   unawaited(remote.init());
+  // عدّاد الزيارات: مرة كل فتح، وبيظهر في لوحة التحكم.
+  unawaited(remote.recordVisit());
   // صفحة المندوب على نفس الموقع: /#/courier
   final frag = Uri.base.fragment.toLowerCase();
   final q = Uri.base.queryParameters;

@@ -291,7 +291,7 @@ class Remote {
           .timeout(_timeout);
       final ordRes = await http
           .get(
-              Uri.parse('$supaUrl/rest/v1/orders?select=order_number,customer_name,customer_phone,address,created_at,total,status,couriers(name),order_items(quantity)&order=created_at.desc&limit=100'),
+              Uri.parse('$supaUrl/rest/v1/orders?select=order_number,customer_name,customer_phone,address,created_at,total,status,couriers(name),order_items(quantity,product_name,unit_price)&order=created_at.desc&limit=100'),
               headers: _headers)
           .timeout(_timeout);
       if (catRes.statusCode != 200 || proRes.statusCode != 200 || ordRes.statusCode != 200) {
@@ -304,6 +304,33 @@ class Remote {
         'couriers': couRes.statusCode == 200 ? jsonDecode(utf8.decode(couRes.bodyBytes)) : [],
         'orders': jsonDecode(utf8.decode(ordRes.bodyBytes)),
       };
+    } catch (e) {
+      lastError = e.toString();
+      return null;
+    }
+  }
+
+  /// يسجل زيارة واحدة. بتتنادى مرة كل فتح للتطبيق/الموقع.
+  Future<void> recordVisit() async {
+    try {
+      await http
+          .post(Uri.parse('$supaUrl/rest/v1/rpc/record_visit'), headers: _headers, body: jsonEncode({}))
+          .timeout(_timeout);
+    } catch (_) {}
+  }
+
+  /// إحصائيات الزيارات: النهاردة، الإجمالي، وآخر ٧ أيام.
+  Future<Map<String, dynamic>?> visitStats() async {
+    try {
+      final r = await http
+          .post(Uri.parse('$supaUrl/rest/v1/rpc/visit_stats'), headers: _headers, body: jsonEncode({}))
+          .timeout(_timeout);
+      if (r.statusCode != 200) {
+        lastError = 'visits ${r.statusCode}';
+        return null;
+      }
+      final d = jsonDecode(utf8.decode(r.bodyBytes));
+      return d is Map<String, dynamic> ? d : null;
     } catch (e) {
       lastError = e.toString();
       return null;
