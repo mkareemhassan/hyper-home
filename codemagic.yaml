@@ -1,0 +1,95 @@
+workflows:
+  ios-unsigned:
+    name: Hyper Home iOS unsigned
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: ios-build
+          include: true
+          source: true
+    scripts:
+      - name: Create iOS scaffold
+        script: |
+          flutter create --org com.hyperhome --project-name hyper_home --platforms ios scaffold_tmp
+          cp -r scaffold_tmp/ios ./ios
+          rm -rf scaffold_tmp
+      - name: Read app version
+        script: |
+          v=$(sed -n 's/^version: *//p' pubspec.yaml | head -1)
+          echo "APP_VERSION_NAME=${v%%+*}" >> $CM_ENV
+          echo "APP_VERSION_CODE=${v##*+}" >> $CM_ENV
+      - name: Patch Info.plist
+        script: |
+          python3 - <<'PY'
+          import re
+          p = 'ios/Runner/Info.plist'
+          s = open(p, encoding='utf-8').read()
+          s = re.sub(r'<key>CFBundleDisplayName</key>\s*<string>.*?</string>',
+                     '<key>CFBundleDisplayName</key>\n\t<string>\u0647\u0627\u064a\u0628\u0631 \u0647\u0648\u0645</string>', s, flags=re.S)
+          extra = (
+            '\t<key>NSLocationWhenInUseUsageDescription</key>\n'
+            '\t<string>\u0628\u0646\u0633\u062a\u062e\u062f\u0645 \u0645\u0648\u0642\u0639\u0643 \u0639\u0634\u0627\u0646 \u0646\u0648\u0635\u0644 \u0627\u0644\u0637\u0644\u0628 \u0644\u0639\u0646\u0648\u0627\u0646\u0643 \u0628\u0627\u0644\u0638\u0628\u0637\u060c \u0648\u0639\u0634\u0627\u0646 \u0627\u0644\u0645\u0646\u062f\u0648\u0628 \u064a\u062a\u0627\u0628\u0639 \u0627\u0644\u0637\u0644\u0628\u0627\u062a \u0627\u0644\u0645\u0633\u0646\u062f\u0629 \u0644\u064a\u0647.</string>\n'
+            '\t<key>NSPhotoLibraryUsageDescription</key>\n'
+            '\t<string>\u0628\u0646\u062d\u062a\u0627\u062c \u0627\u0644\u0645\u0643\u062a\u0628\u0629 \u0639\u0634\u0627\u0646 \u062a\u0631\u0641\u0639 \u0635\u0648\u0631\u0629 \u0627\u0644\u0645\u0646\u062a\u062c \u0641\u064a \u0644\u0648\u062d\u0629 \u0627\u0644\u062a\u062d\u0643\u0645.</string>\n'
+            '\t<key>ITSAppUsesNonExemptEncryption</key>\n\t<false/>\n'
+          )
+          if 'ITSAppUsesNonExemptEncryption' not in s:
+              s = s.replace('</dict>\n</plist>', extra + '</dict>\n</plist>')
+          open(p, 'w', encoding='utf-8').write(s)
+          print('plist patched')
+          PY
+      - name: Build app icons
+        script: |
+          python3 -m pip install --quiet --user pillow || python3 -m pip install --quiet --break-system-packages pillow
+          python3 - <<'PY'
+          import json, os
+          from PIL import Image
+          src = Image.open('assets/logo.png').convert('RGBA')
+          out_dir = 'ios/Runner/Assets.xcassets/AppIcon.appiconset'
+          os.makedirs(out_dir, exist_ok=True)
+          sizes = {
+            '20x20': [1,2,3], '29x29': [1,2,3], '40x40': [1,2,3],
+            '60x60': [2,3], '76x76': [1,2], '83.5x83.5': [2], '1024x1024': [1],
+          }
+          images = []
+          for spec, scales in sizes.items():
+              base = float(spec.split('x')[0])
+              for sc in scales:
+                  px = int(round(base * sc))
+                  canvas = Image.new('RGBA', (px, px), (19, 45, 122, 255))
+                  logo = src.copy()
+                  logo.thumbnail((int(px * 0.78), int(px * 0.78)), Image.LANCZOS)
+                  canvas.paste(logo, ((px - logo.width)//2, (px - logo.height)//2), logo)
+                  flat = Image.new('RGB', (px, px), (19, 45, 122))
+                  flat.paste(canvas, (0, 0), canvas)
+                  name = f'Icon-App-{spec}@{sc}x.png'
+                  flat.save(os.path.join(out_dir, name))
+                  images.append({'size': spec, 'idiom': 'ios-marketing' if spec == '1024x1024' else 'iphone',
+                                 'filename': name, 'scale': f'{sc}x'})
+          for spec, scales in {'20x20':[1,2], '29x29':[1,2], '40x40':[1,2], '76x76':[1,2], '83.5x83.5':[2]}.items():
+              for sc in scales:
+                  images.append({'size': spec, 'idiom': 'ipad', 'filename': f'Icon-App-{spec}@{sc}x.png', 'scale': f'{sc}x'})
+          json.dump({'images': images, 'info': {'version': 1, 'author': 'xcode'}},
+                    open(os.path.join(out_dir, 'Contents.json'), 'w'), indent=2)
+          print('icons:', len(images))
+          PY
+      - name: Flutter pub get
+        script: flutter pub get
+      - name: Build iOS without codesign
+        script: flutter build ios --release --no-codesign --dart-define=APP_VERSION_CODE=$APP_VERSION_CODE --dart-define=APP_VERSION_NAME=$APP_VERSION_NAME
+      - name: Package unsigned ipa
+        script: |
+          mkdir -p Payload
+          cp -r build/ios/iphoneos/Runner.app Payload/
+          zip -qry "HyperHome-${APP_VERSION_NAME}-unsigned.ipa" Payload
+          ls -lh *.ipa
+    artifacts:
+      - "*.ipa"
+      - /tmp/xcodebuild_logs/*.log
