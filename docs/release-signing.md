@@ -37,6 +37,23 @@ certificate fingerprint. Download it, keep it somewhere safe and offline, then d
 Losing this key means no future version can be installed over the app that is already on people's
 phones: every user would have to uninstall and install again.
 
+## Custody today (2026-12-10)
+
+- There is one backup so far, in the owner's Google Drive, folder
+  `Hyper Home - مفتاح توقيع التطبيق (نسخة احتياطية)`:
+  https://drive.google.com/drive/folders/1rr5SENUf3LWNlADf0m8YBhf6lYkPz4pp
+- That zip holds `release.jks` **and** its passwords (`README.txt`) in one file. That is deliberate:
+  it is a recovery artifact, not a working copy. The folder is private to the owner, nothing is
+  shared, and no link sharing exists on the file.
+- The durable state we want is two copies: this Drive copy, plus an encrypted offline copy the owner
+  controls (USB stick or an encrypted archive kept off the cloud), with the passwords held separately
+  in a password manager rather than only inside the zip.
+- Do not delete or overwrite the Drive copy while adding the offline copy. Adding a second copy is
+  not a reason to remove the first.
+- The `keystore-backup` workflow is what produced that zip. It can export the private key and its
+  passwords in a single run, so it should not stay permanently available once the offline copy is
+  verified.
+
 ## versionCode must always increase
 
 Android refuses an APK whose `versionCode` is not greater than the installed one, and the failure

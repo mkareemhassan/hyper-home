@@ -4,6 +4,12 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    # Documentation and workflow-only commits must not redeploy the live site.
+    # A push that also touches code still builds and deploys as before.
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.github/workflows/**'
 
 jobs:
   build:
