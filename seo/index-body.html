@@ -1,0 +1,68 @@
+  <!-- خط المتجر نفسه (Cairo) محلي على نفس السيرفر: مفيش طلب لجوجل فونتس،
+       ومفيش لحظة بيظهر فيها خط تاني قبل ما يتحمّل. -->
+  <style>
+    @font-face{font-family:'Cairo';font-style:normal;font-weight:200 1000;font-display:block;src:url('fonts/cairo-arabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+    @font-face{font-family:'Cairo';font-style:normal;font-weight:200 1000;font-display:block;src:url('fonts/cairo-latin.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+  </style>
+
+  <!-- نص ثابت بيقراه جوجل: Flutter بيرسم الشاشة على canvas، فمفيش أي نص في الصفحة
+       غير ده. الزائر بيشوفه لحد أول فريم من التطبيق، وبعدها بيتخفي. -->
+  <div id="hh-static">
+    <div class="hh-bg" aria-hidden="true"></div>
+    <style>
+      #hh-static{position:relative;overflow:hidden;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:44px 22px;background:#0a1330;color:#fff;font-family:'Cairo','Tahoma','Segoe UI',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+      #hh-static .hh-bg{position:absolute;inset:-8%;background:#0a1330 url('banner-bg.jpg') center/cover no-repeat;filter:blur(13px) saturate(125%)}
+      #hh-static::after{content:"";position:absolute;inset:0;background:radial-gradient(78% 58% at 50% 52%,rgba(6,11,30,.74),rgba(6,11,30,.34) 70%,rgba(6,11,30,0) 92%),linear-gradient(180deg,rgba(8,14,38,.6),rgba(8,14,38,.8) 55%,rgba(6,11,30,.9))}
+      #hh-static .hh-inner{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;text-align:center;width:100%;max-width:620px}
+      #hh-static img{width:104px;height:104px;border-radius:26px;box-shadow:0 14px 36px rgba(3,8,24,.55),0 0 0 1px rgba(255,255,255,.18)}
+      #hh-static h1{margin:32px 0 0;font-size:clamp(25px,3.4vw,34px);line-height:1.5;font-weight:800;letter-spacing:0;text-wrap:balance;color:#fff;text-shadow:0 2px 18px rgba(4,10,30,.45)}
+      #hh-static p{margin:15px 0 0;max-width:520px;font-size:17px;line-height:2;font-weight:400;color:rgba(255,255,255,.86)}
+      #hh-static ul{margin:22px 0 0;padding:0;list-style:none;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+      #hh-static li{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);color:rgba(255,255,255,.95);font-size:13px;font-weight:600;line-height:1;padding:9px 14px;border-radius:999px}
+      #hh-static .hh-btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:30px}
+      #hh-static a{display:inline-block;padding:15px 32px;border-radius:16px;font-size:16px;font-weight:800;line-height:1.2;text-decoration:none;color:#fff;text-shadow:0 1px 3px rgba(4,10,30,.55);border:1px solid rgba(255,255,255,.45);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.08),0 14px 34px rgba(3,8,24,.45);transition:transform .15s ease,box-shadow .15s ease,background .15s ease}
+      #hh-static a:hover{transform:translateY(-1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -1px 0 rgba(255,255,255,.1),0 18px 38px rgba(3,8,24,.55)}
+      #hh-static .hh-main{background:rgba(255,255,255,.12)}
+      #hh-static .hh-main:hover{background:rgba(255,255,255,.18)}
+      #hh-static .hh-alt{background:rgba(255,214,60,.18)}
+      #hh-static .hh-alt:hover{background:rgba(255,214,60,.26)}
+      @supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+        #hh-static .hh-main{background:rgba(19,45,122,.9)}
+        #hh-static .hh-alt{background:rgba(255,210,31,.94);color:#0a1330;text-shadow:none}
+      }
+      @media (max-width:480px){
+        #hh-static{padding:36px 20px}
+        #hh-static .hh-bg{background-position:12% center}
+        #hh-static img{width:84px;height:84px;border-radius:21px}
+        #hh-static h1{margin-top:26px;font-size:24px;line-height:1.55}
+        #hh-static p{margin-top:12px;font-size:15.5px;line-height:1.95}
+        #hh-static ul{margin-top:20px;gap:0}
+        #hh-static li{background:none;border:0;padding:0;font-size:12.5px;color:rgba(255,255,255,.9)}
+        #hh-static li+li::before{content:"·";margin:0 9px;color:rgba(255,255,255,.45)}
+        #hh-static .hh-btns{margin-top:26px;width:100%;flex-direction:column}
+        #hh-static a{display:block;padding:15px 24px}
+      }
+      @media (prefers-reduced-motion:reduce){#hh-static a{transition:none}}
+    </style>
+    <div class="hh-inner">
+      <img src="icons/Icon-192.png" alt="شعار هايبر هوم" width="104" height="104">
+      <h1>هايبر هوم | بقالة أونلاين في بني سويف</h1>
+      <p>خضار وفاكهة ولحوم ومنظفات وبقالة كاملة بأسعار السوق. اطلب من الموقع أو من تطبيق الأندرويد، والتوصيل لحد باب البيت والدفع عند الاستلام.</p>
+      <ul>
+        <li>توصيل لحد البيت</li>
+        <li>الدفع عند الاستلام</li>
+        <li>موقع وتطبيق أندرويد</li>
+      </ul>
+      <div class="hh-btns">
+        <a class="hh-main" href="/">الدخول على المتجر</a>
+        <a class="hh-alt" href="/app.apk">تحميل تطبيق الأندرويد</a>
+      </div>
+    </div>
+  </div>
+  <script>
+    // أول فريم من التطبيق يخفي النص الثابت، ويفضل موجود في الصفحة لجوجل.
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('hh-static');
+      if (el) el.style.display = 'none';
+    });
+  </script>

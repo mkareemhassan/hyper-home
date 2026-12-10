@@ -210,6 +210,31 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk build/web/app.apk
           if [ -f ipa/app.ipa ]; then cp ipa/app.ipa build/web/app.ipa; echo "ipa copied"; else echo "::warning::ipa/app.ipa missing"; fi
 
+      - name: SEO files (robots.txt, sitemap.xml, crawlable store text, structured data)
+        run: |
+          cp seo/robots.txt build/web/robots.txt
+          cp seo/sitemap.xml build/web/sitemap.xml
+          mkdir -p build/web/fonts
+          cp seo/fonts/*.woff2 build/web/fonts/
+          cp seo/banner-bg.jpg build/web/banner-bg.jpg
+          python3 - <<'PYSEO'
+          import os
+          p = 'build/web/index.html'
+          s = open(p, encoding='utf-8').read()
+          head = open('seo/index-head.html', encoding='utf-8').read()
+          body = open('seo/index-body.html', encoding='utf-8').read()
+          token_file = 'seo/google-verification.txt'
+          if os.path.exists(token_file):
+              token = open(token_file, encoding='utf-8').read().strip()
+              if token:
+                  head = '<meta name="google-site-verification" content="%s">\n' % token + head
+          if 'hh-static' not in s:
+              s = s.replace('</head>', head + '</head>')
+              s = s.replace('</body>', body + '</body>')
+              open(p, 'w', encoding='utf-8').write(s)
+          print('seo injected:', 'hh-static' in s)
+          PYSEO
+
       - uses: actions/upload-artifact@v4
         with:
           name: hyper-home-apk

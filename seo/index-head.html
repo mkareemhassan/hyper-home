@@ -1,0 +1,39 @@
+  <!-- الصفحة كلها على لون المتجر: مفيش هامش أبيض حوالين الشاشة، ولا شريط أبيض
+       تحت على الموبايل لما المتصفح يظهر/يخفي شرايطه. -->
+  <style>
+    html,body{margin:0;padding:0;background:#0a1330;color-scheme:dark}
+    #hh-static{min-height:100vh;min-height:100dvh}
+  </style>
+  <link rel="preload" href="fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- بيانات منظمة للمتجر. مفيش عنوان ولا تليفون ولا مواعيد لأن مفيش معلومة مؤكدة عنهم. -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "GroceryStore",
+        "@id": "https://hyperhome-eg.com/#store",
+        "name": "هايبر هوم",
+        "alternateName": "Hyper Home",
+        "url": "https://hyperhome-eg.com/",
+        "logo": "https://hyperhome-eg.com/icons/Icon-512.png",
+        "image": "https://hyperhome-eg.com/share.jpg",
+        "description": "هايبر هوم بقالة أونلاين في بني سويف: خضار وفاكهة ولحوم ومنظفات وبقالة كاملة بأسعار السوق. اطلب من الموقع أو التطبيق، والتوصيل لحد باب البيت والدفع عند الاستلام.",
+        "areaServed": { "@type": "City", "name": "بني سويف" },
+        "currenciesAccepted": "EGP",
+        "paymentAccepted": "الدفع عند الاستلام",
+        "availableLanguage": ["ar"]
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://hyperhome-eg.com/#website",
+        "name": "هايبر هوم",
+        "alternateName": "Hyper Home",
+        "url": "https://hyperhome-eg.com/",
+        "inLanguage": "ar",
+        "publisher": { "@id": "https://hyperhome-eg.com/#store" }
+      }
+    ]
+  }
+  </script>
