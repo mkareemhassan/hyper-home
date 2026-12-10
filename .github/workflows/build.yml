@@ -198,6 +198,17 @@ jobs:
           echo "APP_VERSION_NAME=${v%%+*}" >> "$GITHUB_ENV"
           echo "APP_VERSION_CODE=${v##*+}" >> "$GITHUB_ENV"
 
+      - name: Guard version code (must increase every release)
+        run: |
+          set +e
+          LIVE=$(curl -s -m 20 https://hyperhome-eg.com/app-version.json | python3 -c "import sys,json;print(json.load(sys.stdin).get('latest',''))" 2>/dev/null)
+          if [ -z "$LIVE" ]; then echo "::warning::could not read the published version code; skipping the guard"; exit 0; fi
+          echo "published versionCode=$LIVE, this build=$APP_VERSION_CODE"
+          if [ "$APP_VERSION_CODE" -le "$LIVE" ]; then
+            echo "::error::versionCode $APP_VERSION_CODE is not greater than the published $LIVE - raise the +N in pubspec.yaml"
+            exit 1
+          fi
+
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter build apk --release --dart-define=APP_VERSION_CODE=$APP_VERSION_CODE --dart-define=APP_VERSION_NAME=$APP_VERSION_NAME

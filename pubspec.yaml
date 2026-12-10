@@ -1,7 +1,7 @@
 name: hyper_home
 description: هايبر هوم - تطبيق بقالة (نسخة تجريبية)
 publish_to: none
-version: 1.11.6+117
+version: 1.11.7+11107
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
