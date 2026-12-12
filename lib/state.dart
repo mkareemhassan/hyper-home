@@ -390,20 +390,6 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  void seed() {
-    if (orders.isNotEmpty) return;
-    final p1 = products.firstWhere((p) => p.id == 'p01');
-    final p2 = products.firstWhere((p) => p.id == 'p02');
-    final p7 = products.firstWhere((p) => p.id == 'p07');
-    final p14 = products.firstWhere((p) => p.id == 'p14');
-    orders.addAll([
-      Order(no: 10258, date: '٦ ديسمبر ٢٠٢٥', total: 65, status: 'قيد التوصيل', lines: [CartLine(p1, 1), CartLine(p2, 1)], phone: '0100 123 4567', placedAt: DateTime.now().subtract(const Duration(minutes: 11))),
-      Order(no: 10257, date: '٥ ديسمبر ٢٠٢٥', total: 122, status: 'تم التوصيل', lines: [CartLine(p14, 1), CartLine(p7, 1)], phone: '0111 987 6543'),
-      Order(no: 10256, date: '٤ ديسمبر ٢٠٢٥', total: 27, status: 'تم التوصيل', lines: [CartLine(p7, 1)], phone: '0122 456 7890'),
-    ]);
-    lastNo = 10259;
-  }
-
   static String _today() {
     final d = DateTime.now();
     const months = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
@@ -411,4 +397,4 @@ class AppState extends ChangeNotifier {
   }
 }
 
-final app = AppState()..seed();
+final app = AppState();
