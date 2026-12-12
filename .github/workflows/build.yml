@@ -252,6 +252,12 @@ jobs:
           print('seo injected:', 'hh-static' in s)
           PYSEO
 
+      - name: Privacy policy page
+        run: |
+          mkdir -p build/web/privacy
+          cp seo/privacy/index.html build/web/privacy/index.html
+          echo "privacy page: $(wc -c < build/web/privacy/index.html) bytes"
+
       - uses: actions/upload-artifact@v4
         with:
           name: hyper-home-apk

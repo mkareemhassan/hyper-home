@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سياسة الخصوصية | هايبر هوم</title>
+<meta name="description" content="سياسة خصوصية تطبيق هايبر هوم للأندرويد وموقع hyperhome-eg.com: البيانات اللي بنجمعها، ليه، مين بيشوفها، ومدة الاحتفاظ بها، وإزاي تحذف حسابك.">
+<link rel="canonical" href="https://hyperhome-eg.com/privacy">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0a1330">
+<meta name="robots" content="index,follow">
+<style>
+  @font-face{font-family:'Cairo';font-style:normal;font-weight:200 1000;font-display:swap;src:url('/fonts/cairo-arabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+  @font-face{font-family:'Cairo';font-style:normal;font-weight:200 1000;font-display:swap;src:url('/fonts/cairo-latin.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+  :root{
+    --navy:#0a1330; --blue:#132d7a; --blue2:#1d3f9e; --yellow:#ffd21f;
+    --ink:#0f1b3d; --body:#26324f; --muted:#5d6b8a; --line:#e2e7f2;
+    --bg:#f3f5fb; --card:#ffffff; --soft:#eef2fb;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--body);font-family:'Cairo','Tahoma','Segoe UI',system-ui,sans-serif;font-size:16px;line-height:1.95;-webkit-font-smoothing:antialiased}
+  .em{white-space:nowrap;direction:ltr;unicode-bidi:isolate}
+  a{color:var(--blue2)}
+  a:hover{color:var(--navy)}
+  .wrap{max-width:820px;margin:0 auto;padding:0 20px}
+
+  header.top{background:var(--navy);color:#fff;position:sticky;top:0;z-index:10;box-shadow:0 2px 18px rgba(6,12,34,.28)}
+  header.top .bar{display:flex;align-items:center;gap:12px;padding-block:12px}
+  header.top img{width:36px;height:36px;border-radius:10px;box-shadow:0 0 0 1px rgba(255,255,255,.22)}
+  header.top .brand{font-weight:800;font-size:16px;letter-spacing:0;line-height:1.2}
+  header.top .brand span{display:block;font-size:10.5px;font-weight:600;color:rgba(255,255,255,.62);letter-spacing:.06em}
+  header.top .spacer{flex:1}
+  header.top a.btn{display:inline-block;padding:8px 14px;border-radius:11px;font-size:12.5px;font-weight:800;text-decoration:none;color:#0a1330;background:var(--yellow);white-space:nowrap}
+  header.top a.btn.ghost{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.28);margin-inline-end:8px}
+
+  .hero{padding:34px 0 8px}
+  .hero h1{margin:0;font-size:clamp(27px,4.6vw,36px);line-height:1.4;font-weight:900;color:var(--ink);letter-spacing:0}
+  .hero .meta{margin:10px 0 0;font-size:13px;font-weight:600;color:var(--muted)}
+  .hero .meta b{color:var(--body)}
+  .langs{margin-top:16px;display:flex;gap:8px;flex-wrap:wrap}
+  .langs a{display:inline-block;padding:7px 14px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:12.5px;font-weight:800;text-decoration:none;color:var(--blue)}
+
+  .tldr{margin:26px 0 0;background:#fffbeb;border:1px solid #ffe27a;border-radius:18px;padding:20px 22px}
+  .tldr h2{margin:0 0 12px;font-size:15px;font-weight:900;color:#7a5b00;letter-spacing:0}
+  .tldr ul{margin:0;padding:0;list-style:none}
+  .tldr li{position:relative;padding-inline-start:26px;margin:9px 0;font-size:15px;line-height:1.85;color:#5c4a06}
+  .tldr li::before{content:"";position:absolute;inset-inline-start:6px;top:13px;width:8px;height:8px;border-radius:50%;background:#e0a800}
+
+  main{padding:6px 0 10px}
+  section.card{margin:18px 0;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px 26px;box-shadow:0 1px 2px rgba(16,30,70,.04)}
+  section.card h2{display:flex;align-items:center;gap:11px;margin:0 0 12px;font-size:18px;font-weight:900;color:var(--ink);line-height:1.5;letter-spacing:0}
+  section.card h2 .n{flex:0 0 auto;width:29px;height:29px;border-radius:9px;background:var(--blue);color:#fff;font-size:13.5px;font-weight:800;display:flex;align-items:center;justify-content:center;font-family:'Cairo',sans-serif}
+  section.card h3{margin:20px 0 6px;font-size:15.5px;font-weight:800;color:var(--ink)}
+  section.card p{margin:9px 0}
+  section.card ul{margin:10px 0;padding-inline-start:20px}
+  section.card li{margin:8px 0}
+  section.card li b{color:var(--ink);font-weight:800}
+  .small{font-size:14px;color:var(--muted)}
+
+  .who{display:grid;gap:10px;margin:12px 0 0}
+  .who .row{display:flex;gap:12px;background:var(--soft);border-radius:14px;padding:13px 15px}
+  .who .row .ico{flex:0 0 auto;width:34px;height:34px;border-radius:10px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center}
+  .who .row .ico svg{display:block}
+  .who .row .txt{font-size:14.5px;line-height:1.8}
+  .who .row .txt b{display:block;color:var(--ink);font-size:14.5px;font-weight:800;margin-bottom:2px}
+
+  .steps{counter-reset:s;margin:14px 0 0;padding:0;list-style:none}
+  .steps li{counter-increment:s;position:relative;padding-inline-start:38px;margin:12px 0;font-size:15px}
+  .steps li::before{content:counter(s);position:absolute;inset-inline-start:0;top:2px;width:25px;height:25px;border-radius:50%;background:var(--soft);color:var(--blue);font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:center}
+
+  .contact{margin:22px 0 0;background:linear-gradient(135deg,var(--blue),var(--blue2));border-radius:18px;padding:24px 26px;color:#fff}
+  .contact h2{margin:0 0 6px;font-size:18px;font-weight:900;color:#fff;letter-spacing:0}
+  .contact p{margin:0 0 16px;font-size:14.5px;color:rgba(255,255,255,.85);line-height:1.8}
+  .contact a.mail{display:inline-block;padding:13px 22px;border-radius:14px;background:var(--yellow);color:#0a1330;font-weight:900;font-size:15px;text-decoration:none;word-break:break-all}
+  .contact .hours{margin-top:12px;font-size:12.5px;color:rgba(255,255,255,.7)}
+
+  /* النسخة الإنجليزية */
+  .en{direction:ltr;text-align:left;font-family:'Cairo','Segoe UI',system-ui,sans-serif}
+  .en h1,.en h2,.en h3{letter-spacing:0}
+  .en-sep{margin:44px 0 6px;display:flex;align-items:center;gap:14px}
+  .en-sep span{font-size:12.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.12em;white-space:nowrap}
+  .en-sep i{flex:1;height:1px;background:var(--line)}
+  .en .hero h1{font-size:clamp(24px,4vw,32px)}
+  .en section.card h2 .n{background:var(--navy)}
+  .en .tldr{border-color:#dfe5f3;background:#f7f9ff}
+  .en .tldr h2{color:var(--blue)}
+  .en .tldr li{color:var(--body)}
+  .en .tldr li::before{background:var(--blue2)}
+
+  footer{margin-top:34px;background:var(--navy);color:rgba(255,255,255,.72);padding:26px 0;font-size:13px}
+  footer .wrap{display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  footer a{color:#fff;text-decoration:none;font-weight:700}
+  footer .links{display:flex;gap:16px;flex-wrap:wrap}
+
+  @media (max-width:520px){
+    body{font-size:15.5px}
+    .wrap{padding:0 16px}
+    section.card{padding:19px 17px;border-radius:16px}
+    .tldr{padding:17px 16px;border-radius:16px}
+    .contact{padding:20px 17px;border-radius:16px}
+    header.top .brand span{display:none}
+    header.top a.btn.ghost{display:none}
+  }
+  @media print{
+    body{background:#fff}
+    header.top{position:static;box-shadow:none}
+    header.top a.btn,.langs,footer{display:none}
+    section.card{break-inside:avoid;box-shadow:none}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap bar">
+    <img src="/icons/Icon-192.png" alt="شعار هايبر هوم" width="36" height="36">
+    <div class="brand">هايبر هوم<span>HYPER HOME</span></div>
+    <div class="spacer"></div>
+    <a class="btn ghost" href="#delete">حذف الحساب</a>
+    <a class="btn" href="/">المتجر</a>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="hero">
+    <h1>سياسة الخصوصية</h1>
+    <p class="meta">آخر تحديث: <b>١٢ ديسمبر ٢٠٢٦</b> · بتنطبق على تطبيق <b>هايبر هوم</b> للأندرويد وموقع <b>hyperhome-eg.com</b></p>
+    <div class="langs">
+      <a href="#ar">العربية</a>
+      <a href="#en">English version</a>
+    </div>
+  </div>
+
+  <div class="tldr" id="ar">
+    <h2>باختصار، من غير كلام كتير</h2>
+    <ul>
+      <li>بناخد اسمك ورقم موبايلك وعنوانك وطلباتك — عشان نوصّل الطلب صح ونتواصل معاك.</li>
+      <li>مش بنبيع بياناتك، ومفيش إعلانات جوه التطبيق، ومفيش أدوات تتبّع.</li>
+      <li>التطبيق مش بيقرا موقعك من الـ GPS. انت اللي بتحدد مكان التوصيل بإيدك على الخريطة.</li>
+      <li>تقدر تمسح حسابك وبياناتك في أي وقت، من جوه التطبيق أو من الصفحة دي.</li>
+    </ul>
+  </div>
+
+  <main>
+
+    <section class="card">
+      <h2><span class="n">١</span> مين إحنا</h2>
+      <p><b>هايبر هوم</b> متجر بقالة في ببا، بني سويف. التطبيق والموقع بيخلّوك تطلب بقالة وخضار وفاكهة ولحوم ومنظفات، وتستلمها لحد باب البيت.</p>
+      <p class="small">الموقع: <span class="em">hyperhome-eg.com</span> · الإيميل: <span class="em">info@hyperhome-eg.com</span></p>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">٢</span> البيانات اللي بنجمعها</h2>
+      <ul>
+        <li><b>الاسم</b> — لما تعمل حساب، أو تكتب اسم المستلم في الطلب.</li>
+        <li><b>رقم الموبايل</b> — عشان تعمل حساب وتدخل بيه، وعشان نتصل بيك على الطلب.</li>
+        <li><b>كلمة السر</b> — بنحفظها <b>مشفّرة</b> (hash)، يعني مفيش حد يقدر يقراها، ولا إحنا.</li>
+        <li><b>العناوين</b> — النص اللي بتكتبه، ونقطة المكان اللي بتحددها على الخريطة (إحداثيات)، عشان المندوب يلاقي البيت.</li>
+        <li><b>الطلبات</b> — الأصناف والكميات والأسعار وحالة الطلب والتاريخ.</li>
+        <li><b>رسايل الدعم</b> — لو بعت لنا إيميل، بنشوف عنوان الإيميل اللي بعت منه ومحتوى الرسالة.</li>
+        <li><b>عدّاد الزيارات</b> — رقم إجمالي بيزيد كل ما حد يفتح التطبيق أو الموقع، من غير اسم ولا رقم ولا أي حاجة تخص شخص معين.</li>
+      </ul>
+      <h3>حاجات مش بنجمعها</h3>
+      <p>جهات الاتصال، الصور، الكاميرا، الميكروفون، الرسايل، سجل التصفح، أو أي بيانات من موبايلك غير اللي فوق. ومفيش في التطبيق أي إعلانات أو أدوات تتبّع أو تحليلات.</p>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">٣</span> ليه بنجمعها</h2>
+      <ul>
+        <li>نعمل حسابك وتقدر تدخل منه من أي موبايل أو من الموقع.</li>
+        <li>نجهّز طلبك ونوصّله للعنوان الصح ونتصل بيك لو محتاجين.</li>
+        <li>يبقى عندك سجل بطلباتك، ولو حصلت مشكلة في طلب نقدر نراجعه.</li>
+        <li>نرد على استفساراتك وشكاويك.</li>
+      </ul>
+      <p class="small">مفيش استخدام تاني لبياناتك: مفيش تسويق لشركات تانية، ومفيش بيع بيانات.</p>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">٤</span> مين بيشوف بياناتك</h2>
+      <div class="who">
+        <div class="row">
+          <div class="ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#132d7a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5 5.4 4h13.2L20 9.5"/><path d="M5 9.5V20h14V9.5"/><path d="M5 9.5a2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 4.9 0"/><path d="M10 20v-5h4v5"/></svg></div>
+          <div class="txt"><b>صاحب المتجر (حساب واحد بس)</b> بيشوف الطلبات وبيانات العملاء — عشان يدير المتجر ويجهّز الطلبات. أرقام العملاء مش ظاهرة لأي حد تاني.</div>
+        </div>
+        <div class="row">
+          <div class="ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#132d7a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="17" r="2.6"/><circle cx="18.5" cy="17" r="2.6"/><path d="M8.1 17h7.8"/><path d="M14.6 17l1.9-8h3"/><path d="M5.5 14.4V11h5.1l2 6"/></svg></div>
+          <div class="txt"><b>المندوب المسؤول عن طلبك</b> بيشوف اسمك ورقمك وعنوانك وتفاصيل الطلب — للطلب اللي ماشي معاه هو بس، ومش بيشوف طلبات حد تاني.</div>
+        </div>
+        <div class="row">
+          <div class="ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#132d7a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.66 3.13 3 7 3s7-1.34 7-3V6"/><path d="M5 12c0 1.66 3.13 3 7 3s7-1.34 7-3"/></svg></div>
+          <div class="txt"><b>Supabase</b> شركة استضافة قاعدة البيانات اللي البيانات متخزنة عليها. بتخزّنها لنا بس، ومش بتستخدمها لنفسها.</div>
+        </div>
+        <div class="row">
+          <div class="ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#132d7a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M4 12h16"/><path d="M12 4c2.4 2.5 2.4 13.5 0 16"/><path d="M12 4c-2.4 2.5-2.4 13.5 0 16"/></svg></div>
+          <div class="txt"><b>Hostinger</b> استضافة الموقع وإيميل info@hyperhome-eg.com.</div>
+        </div>
+        <div class="row">
+          <div class="ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="#132d7a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4Z"/><path d="M9 4v13"/><path d="M15 6.5v13"/></svg></div>
+          <div class="txt"><b>OpenStreetMap</b> الخريطة اللي جوه التطبيق بتتحمّل من سيرفراتهم. السيرفر بيشوف الـ IP والمنطقة اللي بتشوفها على الخريطة، بس مفيش اسمك ولا رقمك ولا عنوانك.</div>
+        </div>
+      </div>
+      <p style="margin-top:14px">مش بنبيع بياناتك، ومش بنشاركها مع أي شركة إعلانات، ومش بنطلعها لأي حد برّه اللي مكتوبين فوق.</p>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">٥</span> الموقع على الخريطة</h2>
+      <p>التطبيق <b>مش بيطلب إذن الموقع</b> ومش بيقرا موقعك من الـ GPS.</p>
+      <p>انت اللي بتفتح الخريطة وبتحدد نقطة البيت بإيدك، وبنحفظ النقطة دي مع عنوانك عشان التوصيل. النقطة دي بتظهر للمندوب المسؤول عن طلبك بس، عشان يوصلك.</p>
+      <p class="small">لو في يوم ضفنا ميزة إنك تتابع المندوب على الخريطة جوه التطبيق، هنحدّث السياسة دي وهنوضّح لك جوه التطبيق قبل ما نطلب أي إذن.</p>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">٦</span> بنحتفظ بالبيانات قد إيه</h2>
+      <ul>
+        <li><b>بيانات الحساب والعناوين:</b> طول ما الحساب موجود.</li>
+        <li><b>الطلبات:</b> بنحتفظ بسجل الطلب (الأصناف والمبلغ والتاريخ) للسجلات المحاسبية للمتجر. لو طلبت حذف حسابك، بنشيل اسمك ورقمك وعنوانك من السجلات دي.</li>
+        <li><b>رسايل الدعم:</b> لحد ما المشكلة تخلص وخلصت.</li>
+        <li><b>عدّاد الزيارات:</b> أرقام مجمعة، ملهاش علاقة بأي شخص.</li>
+      </ul>
+    </section>
+
+    <section class="card" id="delete">
+      <h2><span class="n">٧</span> إزاي تحذف حسابك وبياناتك</h2>
+      <p>تقدر تحذف حسابك في أي وقت، من غير أي أسباب:</p>
+      <ol class="steps">
+        <li>من جوه التطبيق: <b>المزيد</b> ← <b>حذف حسابي</b>.</li>
+        <li>أو من غير ما تفتح التطبيق: ابعت إيميل من أي إيميل لـ <b><span class="em">info@hyperhome-eg.com</span></b> واكتب فيه رقم الموبايل اللي مسجل بيه، وعنوان الرسالة «حذف حسابي».</li>
+        <li>بنأكد الطلب، وبننفّذه في مدة أقصاها <b>١٤ يوم</b> من وصوله.</li>
+      </ol>
+      <h3>اللي بيتمسح</h3>
+      <p>الحساب نفسه، العناوين المحفوظة، جلسات الدخول، والاسم والرقم والعنوان المرتبطين بطلباتك.</p>
+      <h3>اللي بيفضل</h3>
+      <p>سجل الطلب نفسه (الأصناف والمبلغ والتاريخ) من غير بياناتك الشخصية، لأننا محتاجينه للسجلات المحاسبية للمتجر.</p>
+      <p class="small">لو عندك طلب لسه ماشي وقت طلب الحذف، بنخلّص الطلب أو نلغيه الأول، وبعدين بنمسح الحساب.</p>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">٨</span> حقوقك</h2>
+      <p>لك حق تعرف البيانات اللي عندنا عنك، وتصلّحها (من التطبيق أو بكلمنا)، وتمسحها، وتسأل عن أي حاجة في السياسة دي. ابعت لنا على info@hyperhome-eg.com وبنرد عليك.</p>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">٩</span> الأمان</h2>
+      <ul>
+        <li>كل الاتصال بين التطبيق والسيرفر مشفّر بـ <b>HTTPS</b>.</li>
+        <li>كلمة السر متخزنة مشفّرة، ومحدش يقدر يشوفها.</li>
+        <li>الوصول لبيانات العملاء مقصور على حساب صاحب المتجر، والمندوب بيشوف طلباته هو بس.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">١٠</span> الأطفال</h2>
+      <p>التطبيق للكبار اللي بيطلبوا بقالة، ومش موجّه للأطفال تحت ١٣ سنة. مش بنجمع بيانات أطفال عن قصد. لو عرفت إن طفل عمل حساب، كلّمنا وهنمسحه.</p>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">١١</span> تغييرات على السياسة</h2>
+      <p>لو غيّرنا حاجة في السياسة دي، بنحدّث تاريخ آخر تعديل فوق. ولو التغيير مهم وبيأثر على بياناتك، بنوضّحه في التطبيق أو على الموقع قبل ما يشتغل.</p>
+    </section>
+
+    <div class="contact">
+      <h2>١٢ · التواصل معانا</h2>
+      <p>أي سؤال عن بياناتك، أو طلب حذف حساب، ابعت لنا وبنرد عليك.</p>
+      <a class="mail" href="mailto:info@hyperhome-eg.com?subject=%D8%B3%D9%8A%D8%A7%D8%B3%D8%A9%20%D8%A7%D9%84%D8%AE%D8%B5%D9%88%D8%B5%D9%8A%D8%A9%20-%20%D9%87%D8%A7%D9%8A%D8%A8%D8%B1%20%D9%87%D9%88%D9%85"><span class="em">info@hyperhome-eg.com</span></a>
+      <div class="hours">بنرد من ٩ صباحًا لـ ١١ مساءً.</div>
+    </div>
+
+  </main>
+
+  <div class="en-sep" id="en"><i></i><span>English version</span><i></i></div>
+
+  <div class="en" dir="ltr" lang="en">
+    <div class="hero">
+      <h1>Privacy Policy</h1>
+      <p class="meta">Last updated: <b>12 December 2026</b> · Applies to the <b>Hyper Home</b> Android app and <b>hyperhome-eg.com</b></p>
+    </div>
+
+    <div class="tldr">
+      <h2>In short</h2>
+      <ul>
+        <li>We collect your name, phone number, delivery address and orders — so we can deliver your order and call you if needed.</li>
+        <li>We do not sell your data. There are no ads and no tracking tools in the app.</li>
+        <li>The app does not read your GPS location. You pick your delivery point on the map yourself.</li>
+        <li>You can delete your account and data at any time, from inside the app or from this page.</li>
+      </ul>
+    </div>
+
+    <section class="card">
+      <h2><span class="n">1</span> Who we are</h2>
+      <p><b>Hyper Home</b> is a grocery shop in Beba, Beni Suef, Egypt. The app and website let you order groceries, vegetables, fruit, meat and cleaning products for home delivery.</p>
+      <p class="small">Website: <span class="em">hyperhome-eg.com</span> · Email: <span class="em">info@hyperhome-eg.com</span></p>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">2</span> What we collect</h2>
+      <ul>
+        <li><b>Name</b> — when you create an account or type the recipient's name on an order.</li>
+        <li><b>Phone number</b> — for your account login and to contact you about your order.</li>
+        <li><b>Password</b> — stored as a one-way hash. Nobody can read it, including us.</li>
+        <li><b>Addresses</b> — the text you write, plus the point you choose on the map (coordinates), so the courier can find you.</li>
+        <li><b>Orders</b> — items, quantities, prices, order status and date.</li>
+        <li><b>Support emails</b> — if you email us, we see your email address and the message.</li>
+        <li><b>Visit counter</b> — a total that increases when someone opens the app or the site, with no name, number or personal identifier.</li>
+      </ul>
+      <h3>What we do not collect</h3>
+      <p>Contacts, photos, camera, microphone, messages, browsing history, or any other data from your phone. The app contains no ads, no tracking and no analytics SDKs.</p>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">3</span> Why we collect it</h2>
+      <ul>
+        <li>To create your account so you can sign in from any phone or from the website.</li>
+        <li>To prepare your order, deliver it to the right address and call you if we need to.</li>
+        <li>To keep your order history so you and we can check an order if something goes wrong.</li>
+        <li>To answer your questions and complaints.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">4</span> Who can see it</h2>
+      <ul>
+        <li><b>The shop owner (one account only)</b> — sees orders and customer details to run the shop. Customer phone numbers are not visible to anyone else.</li>
+        <li><b>The courier assigned to your order</b> — sees your name, phone number, address and that order only.</li>
+        <li><b>Supabase</b> — our database hosting provider, which stores the data on our behalf.</li>
+        <li><b>Hostinger</b> — hosts the website and the info@hyperhome-eg.com mailbox.</li>
+        <li><b>OpenStreetMap</b> — the in-app map loads map tiles from their servers. Their server sees your IP address and the map area you are viewing, but not your name, phone number or address.</li>
+      </ul>
+      <p>We do not sell your data and do not share it with advertising companies.</p>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">5</span> Location</h2>
+      <p>The app does <b>not</b> request the location permission and does not read your GPS position. You move the map and drop the delivery pin yourself; we save that point with your address. It is shown only to the courier assigned to your order.</p>
+      <p class="small">If we ever add live courier tracking inside the app, we will update this policy and explain it inside the app before asking for any permission.</p>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">6</span> How long we keep it</h2>
+      <ul>
+        <li><b>Account details and addresses:</b> while your account exists.</li>
+        <li><b>Orders:</b> the order record (items, amount, date) is kept for the shop's accounting records. If you delete your account, we remove your name, phone number and address from those records.</li>
+        <li><b>Support emails:</b> until the issue is resolved.</li>
+        <li><b>Visit counter:</b> aggregate numbers only, not linked to any person.</li>
+      </ul>
+    </section>
+
+    <section class="card" id="delete-en">
+      <h2><span class="n">7</span> Deleting your account and data</h2>
+      <p>You can delete your account at any time, for any reason:</p>
+      <ol class="steps">
+        <li>In the app: <b>More</b> → <b>Delete my account</b>.</li>
+        <li>Or without opening the app: email <b><span class="em">info@hyperhome-eg.com</span></b> from any email address, include the phone number registered on your account, and use the subject "Delete my account".</li>
+        <li>We confirm the request and complete it within <b>14 days</b>.</li>
+      </ol>
+      <h3>What is deleted</h3>
+      <p>Your account, saved addresses, login sessions, and the name, phone number and address attached to your orders.</p>
+      <h3>What is kept</h3>
+      <p>The order record itself (items, amount, date) without your personal details, because the shop needs it for accounting.</p>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">8</span> Your rights</h2>
+      <p>You can ask what data we hold about you, correct it, delete it, or ask any question about this policy. Email info@hyperhome-eg.com and we will reply.</p>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">9</span> Security</h2>
+      <ul>
+        <li>All traffic between the app and our servers is encrypted with <b>HTTPS</b>.</li>
+        <li>Passwords are stored hashed and cannot be read by anyone.</li>
+        <li>Customer data is accessible only from the shop owner's account; a courier sees only his own assigned orders.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">10</span> Children</h2>
+      <p>The app is for adults ordering groceries and is not directed to children under 13. We do not knowingly collect children's data. If you believe a child has created an account, contact us and we will delete it.</p>
+    </section>
+
+    <section class="card">
+      <h2><span class="n">11</span> Changes to this policy</h2>
+      <p>If we change this policy, we update the date at the top. If a change is significant, we will make it clear in the app or on the website before it takes effect.</p>
+    </section>
+
+    <div class="contact">
+      <h2>12 · Contact us</h2>
+      <p>Questions about your data, or a deletion request? Send us an email.</p>
+      <a class="mail" href="mailto:info@hyperhome-eg.com?subject=Privacy%20Policy%20-%20Hyper%20Home"><span class="em">info@hyperhome-eg.com</span></a>
+      <div class="hours">We reply between 9 AM and 11 PM (Egypt time).</div>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  <div class="wrap">
+    <div>© 2026 هايبر هوم · Hyper Home</div>
+    <div class="links">
+      <a href="/">المتجر</a>
+      <a href="#delete">حذف الحساب</a>
+      <a href="/app.apk">تطبيق الأندرويد</a>
+      <a href="#en">English</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
