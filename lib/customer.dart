@@ -104,6 +104,14 @@ class CustomerApi {
     await _keep(null);
   }
 
+  /// حذف الحساب نهائياً من جوه التطبيق: بنأكد كلمة السر، والسيرفر بيشيل البيانات الشخصية.
+  Future<Map<String, dynamic>> deleteAccount(String password) async {
+    if ((token ?? '').isEmpty) return {'ok': false, 'error': 'مش مسجل دخول'};
+    final r = await _rpc('customer_delete_account', {'p_token': token, 'p_password': password});
+    if (r['ok'] == true) await _keep(null);
+    return r;
+  }
+
   Future<Map<String, dynamic>> me() async {
     if ((token ?? '').isEmpty) return {'ok': false};
     return _rpc('customer_me', {'p_token': token});

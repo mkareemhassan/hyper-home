@@ -70,18 +70,26 @@ jobs:
           print('label patched')
           PY
 
-      - name: Add location permissions for courier tracking
+      - name: Keep location permissions out of the build
         run: |
+          # المندوب بقى بيشارك موقعه من المتصفح، فالتطبيق مابيطلبش موقع خلاص.
+          # بلجن geolocator بيضيف صلاحيات الموقع لوحده وقت الدمج، فبنمنعهم بـ tools:node="remove".
           python3 - <<'PYL'
           p = 'android/app/src/main/AndroidManifest.xml'
           s = open(p, encoding='utf-8').read()
-          perms = ('    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n'
-                   '    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n'
-                   '    <uses-permission android:name="android.permission.INTERNET"/>\n')
-          if 'ACCESS_FINE_LOCATION' not in s:
-              s = s.replace('<application', perms + '    <application', 1)
-              open(p, 'w', encoding='utf-8').write(s)
-          print('location permissions:', 'ACCESS_FINE_LOCATION' in s)
+          if 'xmlns:tools' not in s:
+              s = s.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
+          s = s.replace('<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n', '')
+          s = s.replace('<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n', '')
+          lines = ['<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove"/>',
+                   '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove"/>']
+          if 'android.permission.INTERNET' not in s:
+              lines.append('<uses-permission android:name="android.permission.INTERNET"/>')
+          if 'tools:node="remove"' not in s:
+              block = ''.join('    ' + l + '\n' for l in lines)
+              s = s.replace('<application', block + '    <application', 1)
+          open(p, 'w', encoding='utf-8').write(s)
+          print('location permissions blocked:', 'tools:node="remove"' in s)
           PYL
 
       - name: Apply launcher icons

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'admin.dart';
 import 'courier.dart';
@@ -20,7 +21,8 @@ Future<void> main() async {
   // صفحة المندوب على نفس الموقع: /#/courier
   final frag = Uri.base.fragment.toLowerCase();
   final q = Uri.base.queryParameters;
-  final isCourier = frag.contains('courier') || q['app'] == 'courier';
+  // بوابة المندوب بقت على المتصفح بس - التطبيق مابيفتحش شاشة المندوب خلاص.
+  final isCourier = kIsWeb && (frag.contains('courier') || q['app'] == 'courier');
   // لوحة التحكم على نفس الموقع: /#/admin
   final isAdmin = frag.contains('admin') || q['app'] == 'admin';
   runApp(isAdmin ? const AdminApp() : (isCourier ? const CourierApp() : const HyperHomeApp()));

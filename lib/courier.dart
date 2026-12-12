@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'data.dart';
 import 'remote.dart';
+import 'wake_lock.dart';
 import 'widgets.dart';
 
 const kPreparing = 'قيد التوصيل';
@@ -97,6 +99,11 @@ class _CourierPageState extends State<CourierPage> {
   Future<void> _startSharing(String orderNo) async {
     await _stopSharing();
     if (!mounted) return;
+    if (!kIsWeb) {
+      // مشاركة الموقع بقت من صفحة المندوب في المتصفح بس (التطبيق مابيطلبش موقع).
+      setState(() => _shareMsg = 'افتح بوابة المندوب من المتصفح عشان تشارك موقعك');
+      return;
+    }
     setState(() {
       _shareOrder = orderNo;
       _shareMsg = 'بنجهز الموقع...';
@@ -116,6 +123,7 @@ class _CourierPageState extends State<CourierPage> {
         }
         return;
       }
+      await wakeLockOn(); // الشاشة مابتقفلش وهو في التوصيل
       if (mounted) setState(() => _shareMsg = 'بتشارك موقعك دلوقتي');
       _posSub = Geolocator.getPositionStream(
         locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 10),
@@ -147,6 +155,7 @@ class _CourierPageState extends State<CourierPage> {
   Future<void> _stopSharing() async {
     await _posSub?.cancel();
     _posSub = null;
+    await wakeLockOff();
     if (mounted) {
       setState(() {
         _shareOrder = null;
@@ -158,6 +167,7 @@ class _CourierPageState extends State<CourierPage> {
   @override
   void dispose() {
     _posSub?.cancel();
+    wakeLockOff();
     userC.dispose();
     passC.dispose();
     super.dispose();

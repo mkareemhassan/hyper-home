@@ -5,7 +5,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'customer.dart';
 import 'data.dart';
 import 'state.dart';
-import 'courier.dart';
 import 'features.dart';
 import 'map_picker.dart';
 import 'store.dart';
@@ -41,7 +40,6 @@ class _HomeScreenState extends State<HomeScreen> {
             _offersHead(context),
             _offers(context),
             const ReorderCard(),
-            _weeklyBanner(context),
           ],
           SectionHead(q.isEmpty ? 'كل المنتجات' : 'نتيجة البحث'),
           _grid(context, list),
@@ -197,31 +195,6 @@ class _HomeScreenState extends State<HomeScreen> {
         fit: BoxFit.cover,
         alignment: Alignment.center,
         gaplessPlayback: true,
-      ),
-    );
-  }
-
-  Widget _weeklyBanner(BuildContext context) {
-    return GestureDetector(
-      onTap: () => go(context, const WeeklyScreen()),
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [C.navy, C.blue2]),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(children: [
-          const Icon(Icons.event_repeat, color: C.yellow, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('اطلب الأساسيات كل أسبوع', style: ts(12, FontWeight.w800, Colors.white)),
-              Text('سلة ثابتة بتوصلك في نفس اليوم', style: ts(9, FontWeight.w500, Colors.white70)),
-            ]),
-          ),
-          const Icon(Icons.chevron_left, color: Colors.white, size: 18),
-        ]),
       ),
     );
   }
@@ -1376,8 +1349,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return Column(children: [
       _card('طريقة الدفع', Column(children: [
         _payOption('cash', Icons.payments_outlined, 'الدفع عند الاستلام', 'تدفع كاش للمندوب'),
-        const SizedBox(height: 10),
-        _payOption('card', Icons.credit_card, 'بطاقة / محفظة إلكترونية', 'قريباً - مش مفعّل في النسخة التجريبية'),
       ])),
       const SizedBox(height: 12),
       _card('ملخص الطلب', Column(children: [
@@ -1689,6 +1660,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
 // ============================ الدعم ============================
 class SupportScreen extends StatelessWidget {
   const SupportScreen({super.key});
+
+  static const String _supportEmail = 'info@hyperhome-eg.com';
+  static const String _supportPhone = '+201014224165';
+  static const String _whatsappNumber = '201014224165';
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -1711,24 +1687,67 @@ class SupportScreen extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             _emailTile(context),
-            _tile(Icons.call_outlined, 'اتصل بالدعم', 'هيتضاف رقم الدعم هنا'),
-            _tile(Icons.chat_bubble_outline, 'واتساب', 'هيتضاف رقم الواتساب هنا'),
-            _tile(Icons.question_answer_outlined, 'الأسئلة الشائعة', 'التوصيل، الاسترجاع، الدفع'),
-            _tile(Icons.report_gmailerrorred, 'شكوى على طلب', 'قولنا المشكلة وهنتابعها'),
-            const SizedBox(height: 10),
-            Text('النسخة التجريبية - بيانات الدعم الحقيقية هتتضاف قبل الإطلاق.',
-                textAlign: TextAlign.center, style: ts(10, FontWeight.w500, C.grey)),
+            _tile(Icons.call_outlined, 'اتصل بالدعم', '0101 422 4165', onTap: _call),
+            _tile(Icons.chat_bubble_outline, 'واتساب', '0101 422 4165', onTap: _whatsapp),
+            _tile(Icons.question_answer_outlined, 'الأسئلة الشائعة', 'التوصيل، الدفع، الإرجاع',
+                onTap: () => go(context, const FaqScreen())),
+            _tile(Icons.report_gmailerrorred, 'شكوى على طلب', 'هنرد عليك بالإيميل',
+                onTap: () => _complain(context)),
           ]),
         ),
       ]),
     );
   }
 
-  static const String _supportEmail = 'info@hyperhome-eg.com';
+  Future<void> _call() async {
+    try {
+      await launchUrl(Uri(scheme: 'tel', path: _supportPhone), mode: LaunchMode.externalApplication);
+    } catch (_) {}
+  }
+
+  Future<void> _whatsapp() async {
+    try {
+      await launchUrl(Uri.parse('https://wa.me/$_whatsappNumber'), mode: LaunchMode.externalApplication);
+    } catch (_) {}
+  }
 
   Future<void> _openEmail() async {
     try {
       await launchUrl(Uri(scheme: 'mailto', path: _supportEmail), mode: LaunchMode.externalApplication);
+    } catch (_) {}
+  }
+
+  /// شكوى: بنختار الطلب الأول (لو عنده طلبات)، وبعدها بنفتح الإيميل برقم الطلب مكتوب فيه.
+  Future<void> _complain(BuildContext context) async {
+    final orders = app.serverOrders;
+    var orderNo = '';
+    if (orders.isNotEmpty) {
+      final picked = await showDialog<String>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: Text('شكوى على أنهي طلب؟', style: ts(14, FontWeight.w900, C.ink)),
+          children: [
+            ...orders.take(6).map((o) => SimpleDialogOption(
+                  onPressed: () => Navigator.pop(ctx, 'HH-${o.no}'),
+                  child: Text('HH-${o.no} · ${o.date}', style: ts(13, FontWeight.w700, C.ink)),
+                )),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, ''),
+              child: Text('مش طلب معين', style: ts(12, FontWeight.w600, C.grey)),
+            ),
+          ],
+        ),
+      );
+      if (picked == null) return; // قفل النافذة من غير ما يختار
+      orderNo = picked;
+    }
+    final subject = orderNo.isEmpty ? 'شكوى على طلب' : 'شكوى على الطلب $orderNo';
+    final body = orderNo.isEmpty ? 'اكتب المشكلة هنا:\n' : 'رقم الطلب: $orderNo\n\nاكتب المشكلة هنا:\n';
+    try {
+      await launchUrl(
+        Uri(scheme: 'mailto', path: _supportEmail, queryParameters: {'subject': subject, 'body': body}),
+        mode: LaunchMode.externalApplication,
+      );
     } catch (_) {}
   }
 
@@ -1786,31 +1805,117 @@ class SupportScreen extends StatelessWidget {
     );
   }
 
-  Widget _tile(IconData icon, String title, String sub) {
+  Widget _tile(IconData icon, String title, String sub, {VoidCallback? onTap}) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: C.line),
       ),
-      child: Row(children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(color: C.soft, borderRadius: BorderRadius.circular(12)),
-          child: Icon(icon, size: 20, color: C.blue),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: ts(13, FontWeight.w800, C.ink)),
-            const SizedBox(height: 2),
-            Text(sub, style: ts(10, FontWeight.w500, C.grey)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: C.soft, borderRadius: BorderRadius.circular(12)),
+              child: Icon(icon, size: 20, color: C.blue),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: ts(13, FontWeight.w800, C.ink)),
+                const SizedBox(height: 2),
+                Text(sub, style: ts(10, FontWeight.w500, C.grey)),
+              ]),
+            ),
+            const Icon(Icons.chevron_left, size: 18, color: C.grey),
           ]),
         ),
-        const Icon(Icons.chevron_left, size: 18, color: C.grey),
+      ),
+    );
+  }
+}
+
+// ============================ الأسئلة الشائعة ============================
+class FaqScreen extends StatelessWidget {
+  const FaqScreen({super.key});
+
+  static const List<List<String>> _qa = [
+    [
+      'التوصيل بيوصل فين؟',
+      'بنوصل لحد باب البيت في ببا والمناطق اللي بنغطيها في بني سويف. لو منطقتك مش ظاهرة، اكتب لنا على الإيميل وهنقولك نوصلها ولا لأ.'
+    ],
+    [
+      'الدفع إزاي؟',
+      'الدفع عند الاستلام. مفيش دفع أونلاين ومفيش رسوم مخفية، وبتدفع للمندوب لما الطلب يوصلك.'
+    ],
+    [
+      'أعدّل أو ألغي طلبي؟',
+      'ابعت لنا على info@hyperhome-eg.com واكتب رقم الطلب، وهنعدّله لو لسه ما خرجش للتوصيل.'
+    ],
+    [
+      'منتج ناقص أو مش زي الصورة؟',
+      'ابعت لنا في نفس اليوم على الإيميل برقم الطلب وصورة للمنتج، وهنشوفها ونرجعلك.'
+    ],
+    [
+      'أضيف أكتر من عنوان؟',
+      'من «حسابي» ← «عناوين التوصيل» تقدر تضيف عنوان وتحفظه، وتختار العنوان في كل طلب.'
+    ],
+    [
+      'نسيت كلمة السر؟',
+      'من شاشة الدخول فيه «نسيت كلمة السر»، بيجيلك كود من المتجر وتعمل بيه كلمة سر جديدة.'
+    ],
+    [
+      'بحذف حسابي إزاي؟',
+      'من «حسابي» ← «حذف حسابي نهائياً». بيتشال اسمك ورقمك وعناوينك، والطلبات القديمة تفضل في السجلات من غير بياناتك.'
+    ],
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Column(children: [
+        const TopBar('الأسئلة الشائعة'),
+        Expanded(
+          child: ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: _qa.length + 1,
+            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            itemBuilder: (context, i) {
+              if (i == _qa.length) {
+                return TextButton(
+                  onPressed: () async {
+                    try {
+                      await launchUrl(Uri(scheme: 'mailto', path: 'info@hyperhome-eg.com'),
+                          mode: LaunchMode.externalApplication);
+                    } catch (_) {}
+                  },
+                  child: Text('لسه عندك سؤال؟ كلمنا على info@hyperhome-eg.com',
+                      style: ts(12, FontWeight.w800, C.blue)),
+                );
+              }
+              final qa = _qa[i];
+              return Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: C.line),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(qa[0], style: ts(13, FontWeight.w800, C.ink)),
+                  const SizedBox(height: 6),
+                  Text(qa[1], style: ts(11.5, FontWeight.w500, C.grey, h: 1.7)),
+                ]),
+              );
+            },
+          ),
+        ),
       ]),
     );
   }
@@ -1882,14 +1987,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onTap: () => go(context, const CouponsScreen())),
                 _row(Icons.local_offer_outlined, 'الكوبونات والعروض', '${coupons.length} كوبون',
                     onTap: () => go(context, const CouponsScreen())),
-                _row(Icons.event_repeat, 'طلبات أسبوعية', 'سلة الأساسيات',
-                    onTap: () => go(context, const WeeklyScreen())),
                 _row(Icons.delivery_dining, 'دخول المندوبين', 'لو انت مندوب',
-                    onTap: () => go(context, const CourierPage())),
+                    onTap: () => launchUrl(Uri.parse('https://hyperhome-eg.com/?app=courier'),
+                        mode: LaunchMode.externalApplication)),
                 _row(Icons.location_on_outlined, 'عناوين التوصيل',
                     app.addresses.isEmpty ? 'بني سويف' : '${app.addresses.length} عنوان',
                     onTap: () => go(context, const AddressesScreen())),
-                _row(Icons.headset_mic_outlined, 'الدعم والمساعدة', ''),
+                _row(Icons.headset_mic_outlined, 'الدعم والمساعدة', '',
+                    onTap: () => go(context, const SupportScreen())),
                 _row(Icons.info_outline, 'عن التطبيق', 'v1.1',
                     onTap: () => showDialog<void>(
                           context: context,
@@ -1900,12 +2005,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               style: ts(12.5, FontWeight.w600, C.grey, h: 1.8),
                             ),
                             actions: [
+                              TextButton(
+                                onPressed: () => launchUrl(Uri.parse('https://hyperhome-eg.com/privacy'),
+                                    mode: LaunchMode.externalApplication),
+                                child: Text('سياسة الخصوصية', style: ts(12, FontWeight.w800, C.blue)),
+                              ),
                               TextButton(onPressed: () => Navigator.pop(ctx), child: Text('تمام', style: ts(12, FontWeight.w800, C.blue))),
                             ],
                           ),
                         )),
                 if (app.loggedIn) ...[
                   const SizedBox(height: 16),
+                  GestureDetector(
+                    onTap: () => _confirmDelete(context),
+                    child: Container(
+                      height: 50,
+                      margin: const EdgeInsets.only(bottom: 10),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFFFC9C9)),
+                      ),
+                      child: Center(
+                        child: Text('حذف حسابي نهائياً', style: ts(14, FontWeight.w800, C.red)),
+                      ),
+                    ),
+                  ),
                   GestureDetector(
                     onTap: () => app.logout(),
                     child: Container(
@@ -1925,6 +2050,56 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
         ]),
+      ),
+    );
+  }
+
+  /// تأكيد حذف الحساب: كلمة السر + تحذير إن الخطوة مش بترجع.
+  Future<void> _confirmDelete(BuildContext context) async {
+    final passC = TextEditingController();
+    String? error;
+    var busy = false;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSt) => AlertDialog(
+          title: Text('حذف الحساب', style: ts(15, FontWeight.w900, C.ink)),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('هيتشال اسمك ورقمك وعناوينك نهائياً، والطلبات القديمة تفضل في السجلات من غير بياناتك. الخطوة دي مش ممكن ترجع فيها.',
+                style: ts(12, FontWeight.w600, C.grey, h: 1.7)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: passC,
+              obscureText: true,
+              decoration: const InputDecoration(hintText: 'اكتب كلمة السر للتأكيد', border: OutlineInputBorder()),
+            ),
+            if (error != null) ...[
+              const SizedBox(height: 8),
+              Text(error!, style: ts(11.5, FontWeight.w700, C.red)),
+            ],
+          ]),
+          actions: [
+            TextButton(
+              onPressed: busy ? null : () => Navigator.pop(ctx),
+              child: Text('إلغاء', style: ts(12, FontWeight.w800, C.grey)),
+            ),
+            TextButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      setSt(() { busy = true; error = null; });
+                      final err = await app.deleteAccount(passC.text);
+                      if (!ctx.mounted) return;
+                      if (err != null) {
+                        setSt(() { busy = false; error = err; });
+                      } else {
+                        Navigator.pop(ctx);
+                      }
+                    },
+              child: Text(busy ? '...' : 'حذف نهائي', style: ts(12, FontWeight.w800, C.red)),
+            ),
+          ],
+        ),
       ),
     );
   }

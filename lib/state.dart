@@ -239,6 +239,21 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// حذف الحساب: بيرجع null لو نجح، أو رسالة الخطأ اللي تتعرض للعميل.
+  Future<String?> deleteAccount(String password) async {
+    final r = await customerApi.deleteAccount(password);
+    if (r['ok'] != true) {
+      return (r['error'] ?? 'مش عارفين نحذف الحساب دلوقتي، جرب تاني').toString();
+    }
+    await authApi.signOut();
+    account = null;
+    serverOrders.clear();
+    addresses.clear();
+    serverOrdersLoaded = false;
+    notifyListeners();
+    return null;
+  }
+
   Future<void> addPoints(int n) async {
     if (account == null) return;
     account = account!.copyWith(points: account!.points + n);
