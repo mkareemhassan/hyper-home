@@ -140,6 +140,7 @@ class _CourierPageState extends State<CourierPage> {
         });
         if (!mounted) return;
         if (r is Map && r['ok'] == true) {
+          wakeLockOn(); // لو المتصفح فك القفل (التاب اختفى ورجع) بنطلبه تاني
           setState(() => _shareMsg = 'موقعك متحدث ${_hms(now)}');
         } else if (r is Map && r['error'] == 'order_closed') {
           await _stopSharing();
