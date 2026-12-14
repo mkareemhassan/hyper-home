@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:html' as html;
 import 'dart:typed_data';
 
@@ -17,8 +18,9 @@ const double _jpegQuality = 0.85;
 const int _keepOriginalUnder = 400 * 1024;
 
 /// فتح مستعرض الملفات واختيار صورة — نسخة الويب.
-/// بنستخدم input[type=file] مباشرة، وبعد ما الملف يوصل بنصغّره على canvas
-/// قبل الرفع عشان صورة الموبايل (٥-١٥ ميجا) تبقى ٢٠٠-٥٠٠ كيلو.
+/// التصغير «أحسن جهد»: لو المتصفح عجز يقرا الصورة أو يرسمها على canvas،
+/// بنرفع الملف الأصلي زي ما هو (لو في حدود الحجم) بدل ما نرفض الصورة.
+/// الاختيار ما بيرجعش فاضي من غير سبب أبدًا.
 Future<PickOutcome> pickImageFile() async {
   final input = html.FileUploadInputElement()
     ..accept = 'image/*'
@@ -61,12 +63,20 @@ Future<PickOutcome> pickImageFile() async {
       return;
     }
     try {
-      final picked = await _readAndShrink(file);
-      if (picked == null) {
-        finish(const PickOutcome.failed('مقدرتش أقرا الصورة، جرب صورة تانية'));
-      } else {
-        finish(PickOutcome.picked(picked));
+      final original = await _readBytes(file);
+      if (original == null || original.isEmpty) {
+        finish(const PickOutcome.failed(
+            'مقدرتش أقرا الملف من المتصفح، جرب تختار الصورة تاني'));
+        return;
       }
+      var bytes = original;
+      if (file.size > _keepOriginalUnder) {
+        final shrunk = await _shrink(file);
+        if (shrunk != null && shrunk.isNotEmpty) {
+          bytes = shrunk;
+        }
+      }
+      finish(PickOutcome.picked(PickedImage(bytes, _safeName(file.name, 'jpg'))));
     } catch (e) {
       finish(PickOutcome.failed('مقدرتش أجهز الصورة: $e'));
     }
@@ -78,14 +88,9 @@ Future<PickOutcome> pickImageFile() async {
 
 String _mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
 
-/// قراءة الملف وتصغيره لو محتاج. بترجع null لو القراءة فشلت.
-Future<PickedImage?> _readAndShrink(html.File file) async {
-  if (file.size <= _keepOriginalUnder) {
-    final bytes = await _readBytes(file);
-    if (bytes == null || bytes.isEmpty) return null;
-    return PickedImage(bytes, _safeName(file.name, 'jpg'));
-  }
-
+/// تصغير الصورة على canvas. بترجع null لو أي خطوة فشلت — والمستدعي
+/// بيرفع الأصل في الحالة دي.
+Future<Uint8List?> _shrink(html.File file) async {
   final url = html.Url.createObjectUrlFromBlob(file);
   final el = html.ImageElement()
     ..setAttribute('style', 'position:fixed;left:-99999px;top:0;width:1px;height:1px');
@@ -99,13 +104,8 @@ Future<PickedImage?> _readAndShrink(html.File file) async {
       if (!loaded.isCompleted) loaded.complete(false);
     });
     el.src = url;
-    final ok = await loaded.future.timeout(const Duration(seconds: 25), onTimeout: () => false);
-    if (!ok) {
-      // المتصفح مش عارف يفتح الصورة (HEIC مثلاً) — بنرفع الأصل لو في الحدود.
-      final bytes = await _readBytes(file);
-      if (bytes == null || bytes.isEmpty) return null;
-      return PickedImage(bytes, _safeName(file.name, 'jpg'));
-    }
+    final ok = await loaded.future.timeout(const Duration(seconds: 20), onTimeout: () => false);
+    if (!ok) return null;
 
     final w = el.naturalWidth;
     final h = el.naturalHeight;
@@ -116,34 +116,55 @@ Future<PickedImage?> _readAndShrink(html.File file) async {
       cw = (w * scale).round();
       ch = (h * scale).round();
     }
-    if (cw <= 0 || ch <= 0) {
-      final bytes = await _readBytes(file);
-      if (bytes == null || bytes.isEmpty) return null;
-      return PickedImage(bytes, _safeName(file.name, 'jpg'));
-    }
+    if (cw <= 0 || ch <= 0) return null;
 
     final canvas = html.CanvasElement(width: cw, height: ch);
     final ctx = canvas.context2D..imageSmoothingEnabled = true;
     ctx.drawImageScaled(el, 0, 0, cw, ch);
     final blob = await canvas.toBlob('image/jpeg', _jpegQuality);
-    final bytes = await _readBytes(blob);
-    if (bytes == null || bytes.isEmpty) {
-      final raw = await _readBytes(file);
-      if (raw == null || raw.isEmpty) return null;
-      return PickedImage(raw, _safeName(file.name, 'jpg'));
-    }
-    return PickedImage(bytes, _safeName(file.name, 'jpg'));
+    return await _readBytes(blob);
+  } catch (_) {
+    return null;
   } finally {
     el.remove();
     html.Url.revokeObjectUrl(url);
   }
 }
 
+/// قراءة بايتات أي blob. بنقراها data URL الأول (أوثق عبر نسخ دارت الجديدة
+/// من ArrayBuffer)، وبعدها نجرب arrayBuffer لو الأول فشل.
 Future<Uint8List?> _readBytes(html.Blob blob) async {
-  final reader = html.FileReader()..readAsArrayBuffer(blob);
-  await reader.onLoadEnd.first;
-  final buf = reader.result;
-  if (buf is ByteBuffer) return buf.asUint8List();
+  final viaUrl = await _readAsDataUrl(blob);
+  if (viaUrl != null && viaUrl.isNotEmpty) return viaUrl;
+  return _readAsArrayBuffer(blob);
+}
+
+Future<Uint8List?> _readAsDataUrl(html.Blob blob) async {
+  try {
+    final reader = html.FileReader()..readAsDataUrl(blob);
+    await reader.onLoadEnd.first;
+    final res = reader.result;
+    if (res is String) {
+      final i = res.indexOf(',');
+      if (i >= 0) {
+        try {
+          return base64Decode(res.substring(i + 1));
+        } catch (_) {}
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
+Future<Uint8List?> _readAsArrayBuffer(html.Blob blob) async {
+  try {
+    final reader = html.FileReader()..readAsArrayBuffer(blob);
+    await reader.onLoadEnd.first;
+    final buf = reader.result;
+    if (buf is ByteBuffer) return buf.asUint8List();
+    if (buf is Uint8List) return buf;
+    if (buf is List) return Uint8List.fromList(buf.cast<int>());
+  } catch (_) {}
   return null;
 }
 
