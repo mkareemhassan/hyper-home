@@ -20,6 +20,16 @@ class PImg extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (src.trim().isEmpty) {
+      final box = Container(
+        width: width,
+        height: height,
+        color: C.soft,
+        child: const Icon(Icons.image_outlined, color: C.grey, size: 20),
+      );
+      if (radius == null) return box;
+      return ClipRRect(borderRadius: radius!, child: box);
+    }
     final img = isUrl
         ? Image.network(
             src,

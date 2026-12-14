@@ -641,11 +641,15 @@ class AdminState extends ChangeNotifier {
   /// وهو اللي بيحط كلمة سر جديدة بنفسه. صاحب المتجر ما بيشوفهاش.
   Future<Map<String, dynamic>?> issueResetCode(String phone) => remote.adminIssueResetCode(phone);
 
-  void addCategory(String name, String img) {
-    if (!live) return;
+  /// إضافة قسم جديد. بترجع true بس لو السيرفر قبل الحفظ، عشان الشاشة
+  /// تقول لصاحب المتجر لو الحفظ فشل بدل ما القسم يختفي بعد التحديث.
+  Future<bool> addCategory(String name, String img) async {
+    if (!live) return false;
+    final ok = await remote.addCategoryRow(name, img);
+    if (!ok) return false;
     categories.add(Cat(name, img));
-    if (live) remote.addCategoryRow(name, img);
     notifyListeners();
+    return true;
   }
 
   void deleteCategory(Cat c) {
@@ -1558,7 +1562,7 @@ class _AdminHomeState extends State<AdminHome> {
     final price = TextEditingController(text: p == null ? '' : '${p.price}');
     final oldP = TextEditingController(text: p?.oldPrice == null ? '' : '${p!.oldPrice}');
     final unit = TextEditingController(text: p?.unit ?? 'كيلو');
-    final img = TextEditingController(text: p?.img ?? 'assets/products/tomato.jpg');
+    final img = TextEditingController(text: p?.img ?? '');
     var cat = p?.cat ?? presetCat ?? (admin.categories.isEmpty ? 'خضار وفاكهة' : admin.categories.first.name);
     var stock = p?.stock ?? true;
     var uploading = false;
@@ -1607,25 +1611,35 @@ class _AdminHomeState extends State<AdminHome> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                _formField('رابط الصورة (أو مسار أصل)', img),
+                _formField('رابط الصورة (أو مسار أصل)', img, hint: 'ارفع صورة من الجهاز أو الصق رابط'),
                 const SizedBox(height: 8),
                 Row(children: [
                   GestureDetector(
                     onTap: () async {
-                      PickedImage? picked;
+                      if (uploading) return;
+                      setLocal(() => uploadErr = null);
+                      PickOutcome out;
                       try {
-                        picked = await pickImageFile();
+                        out = await pickImageFile();
                       } catch (e) {
-                        setLocal(() => uploadErr = 'مقدرتش أفتح الصور: $e');
+                        if (!mounted) return;
+                        setLocal(() => uploadErr = 'مقدرتش أفتح صور الجهاز: $e');
                         return;
                       }
-                      if (picked == null) return;
+                      if (out.cancelled) return;
+                      final picked = out.image;
+                      if (picked == null) {
+                        if (!mounted) return;
+                        setLocal(() => uploadErr = out.error ?? 'مقدرتش أقرا الصورة، جرب تاني');
+                        return;
+                      }
+                      if (!mounted) return;
                       setLocal(() => uploading = true);
                       final url = await remote.uploadProductImage(picked.bytes, picked.name);
                       if (!mounted) return;
                       setLocal(() => uploading = false);
                       if (url == null) {
-                        setLocal(() => uploadErr = 'مقدرتش أرفع الصورة، جرب تاني');
+                        setLocal(() => uploadErr = 'الرفع فشل: ${remote.uploadError()}');
                         return;
                       }
                       img.text = url;
@@ -2053,7 +2067,7 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
-  Widget _formField(String label, TextEditingController c, {bool number = false}) {
+  Widget _formField(String label, TextEditingController c, {bool number = false, String? hint}) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(label, style: ts(11.5, FontWeight.w700, C.ink)),
       const SizedBox(height: 6),
@@ -2066,7 +2080,12 @@ class _AdminHomeState extends State<AdminHome> {
             controller: c,
             keyboardType: number ? TextInputType.number : TextInputType.text,
             style: ts(12.5, FontWeight.w600, C.ink),
-            decoration: const InputDecoration(border: InputBorder.none, isDense: true),
+            decoration: InputDecoration(
+              border: InputBorder.none,
+              isDense: true,
+              hintText: hint,
+              hintStyle: ts(11.5, FontWeight.w600, C.grey),
+            ),
           ),
         ),
       ),
@@ -2169,9 +2188,13 @@ class _AdminHomeState extends State<AdminHome> {
 
   Future<void> _catDialog() async {
     final name = TextEditingController();
-    final img = TextEditingController(text: 'assets/products/tomato.jpg');
+    // خانة الصورة بتبدأ فاضية: مفيش صورة افتراضية تتحسب على القسم بالغلط،
+    // وصاحب المتجر يشوف بنفسه إن الرفع ماحصلش.
+    final img = TextEditingController();
     var uploading = false;
+    var saving = false;
     String? uploadErr;
+    String? saveErr;
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -2181,6 +2204,63 @@ class _AdminHomeState extends State<AdminHome> {
               setLocal(fn);
             } catch (_) {}
           }
+
+          Future<void> pickAndUpload() async {
+            if (uploading) return;
+            safeSet(() {
+              uploadErr = null;
+              saveErr = null;
+            });
+            PickOutcome out;
+            try {
+              out = await pickImageFile();
+            } catch (e) {
+              safeSet(() => uploadErr = 'مقدرتش أفتح صور الجهاز: $e');
+              return;
+            }
+            if (out.cancelled) return;
+            final picked = out.image;
+            if (picked == null) {
+              safeSet(() => uploadErr = out.error ?? 'مقدرتش أقرا الصورة، جرب تاني');
+              return;
+            }
+            safeSet(() => uploading = true);
+            final url = await remote.uploadProductImage(picked.bytes, picked.name);
+            safeSet(() => uploading = false);
+            if (url == null) {
+              safeSet(() => uploadErr = 'الرفع فشل: ${remote.uploadError()}');
+              return;
+            }
+            img.text = url;
+            safeSet(() => uploadErr = null);
+          }
+
+          Future<void> save() async {
+            if (saving) return;
+            final n = name.text.trim();
+            if (n.isEmpty) {
+              safeSet(() => saveErr = 'اكتب اسم القسم الأول');
+              return;
+            }
+            if (uploading) {
+              safeSet(() => saveErr = 'استنى الصورة تخلص رفع الأول');
+              return;
+            }
+            safeSet(() {
+              saving = true;
+              saveErr = null;
+            });
+            final ok = await admin.addCategory(n, img.text.trim());
+            safeSet(() => saving = false);
+            if (!ok) {
+              safeSet(() => saveErr = remote.adminWriteError());
+              return;
+            }
+            if (!ctx.mounted) return;
+            Navigator.of(ctx).pop();
+          }
+
+          final hasImage = img.text.trim().isNotEmpty;
 
           return Dialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -2193,34 +2273,16 @@ class _AdminHomeState extends State<AdminHome> {
                   const SizedBox(height: 16),
                   _formField('اسم القسم', name),
                   const SizedBox(height: 12),
-                  _formField('رابط صورة القسم', img),
+                  _formField('رابط صورة القسم', img, hint: 'ارفع صورة من الجهاز أو الصق رابط'),
                   const SizedBox(height: 8),
                   Row(children: [
                     GestureDetector(
-                      onTap: () async {
-                        PickedImage? picked;
-                        try {
-                          picked = await pickImageFile();
-                        } catch (e) {
-                          safeSet(() => uploadErr = 'مقدرتش أفتح الصور: $e');
-                          return;
-                        }
-                        if (picked == null) return;
-                        safeSet(() => uploading = true);
-                        final url = await remote.uploadProductImage(picked.bytes, picked.name);
-                        safeSet(() => uploading = false);
-                        if (url == null) {
-                          safeSet(() => uploadErr = 'مقدرتش أرفع الصورة، جرب تاني');
-                          return;
-                        }
-                        img.text = url;
-                        safeSet(() => uploadErr = null);
-                      },
+                      onTap: pickAndUpload,
                       child: Container(
                         height: 38,
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEAF1FF),
+                          color: uploading ? C.soft : const Color(0xFFEAF1FF),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(color: const Color(0xFFC9DBFF)),
                         ),
@@ -2238,24 +2300,46 @@ class _AdminHomeState extends State<AdminHome> {
                   ]),
                   const SizedBox(height: 10),
                   Row(children: [
-                    if (img.text.trim().isNotEmpty)
-                      PImg(img.text, width: 54, height: 54, radius: BorderRadius.circular(10)),
-                    if (img.text.trim().isNotEmpty) const SizedBox(width: 10),
-                    Text('المعاينة', style: ts(11, FontWeight.w600, C.grey)),
+                    if (hasImage)
+                      PImg(img.text, width: 54, height: 54, radius: BorderRadius.circular(10))
+                    else
+                      Container(
+                        width: 54,
+                        height: 54,
+                        decoration: BoxDecoration(
+                          color: C.soft,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: C.line),
+                        ),
+                        child: const Icon(Icons.image_outlined, size: 20, color: C.grey),
+                      ),
+                    const SizedBox(width: 10),
+                    Text(hasImage ? 'المعاينة' : 'مفيش صورة لسه',
+                        style: ts(11, FontWeight.w600, C.grey)),
                   ]),
+                  if (saveErr != null) ...[
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      const Icon(Icons.error_outline, size: 15, color: C.red),
+                      const SizedBox(width: 5),
+                      Expanded(child: Text(saveErr!, style: ts(11, FontWeight.w700, C.red))),
+                    ]),
+                  ],
                   const SizedBox(height: 18),
                   Row(children: [
                     Expanded(
                       child: GestureDetector(
-                        onTap: () {
-                          if (name.text.trim().isEmpty) return;
-                          admin.addCategory(name.text.trim(), img.text.trim());
-                          Navigator.of(ctx).pop();
-                        },
+                        onTap: save,
                         child: Container(
                           height: 44,
-                          decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(11)),
-                          child: Center(child: Text('إضافة', style: ts(13, FontWeight.w800, Colors.white))),
+                          decoration: BoxDecoration(
+                            color: saving ? C.soft : C.blue,
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: Center(
+                            child: Text(saving ? 'بيتحفظ...' : 'إضافة',
+                                style: ts(13, FontWeight.w800, saving ? C.grey : Colors.white)),
+                          ),
                         ),
                       ),
                     ),

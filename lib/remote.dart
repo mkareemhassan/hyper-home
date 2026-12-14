@@ -455,7 +455,7 @@ class Remote {
                 'x-upsert': 'true',
               },
               body: bytes)
-          .timeout(const Duration(seconds: 30));
+          .timeout(const Duration(seconds: 90));
       if (res.statusCode >= 300) {
         lastError = 'upload ${res.statusCode} ${utf8.decode(res.bodyBytes)}';
         return null;
@@ -465,6 +465,26 @@ class Remote {
       lastError = e.toString();
       return null;
     }
+  }
+
+  /// سبب فشل آخر رفع صورة، بالعربي، جاهز للعرض في نافذة القسم/المنتج.
+  String uploadError() {
+    final e = lastError ?? '';
+    if (e.isEmpty) return 'مقدرتش أوصل للسيرفر، جرب تاني.';
+    return e;
+  }
+
+  /// سبب فشل آخر كتابة من لوحة التحكم، بالعربي.
+  String adminWriteError() {
+    final e = lastError ?? '';
+    if (e == 'session_expired') {
+      return 'انتهت جلسة الدخول. اعمل خروج وادخل تاني وبعدها احفظ.';
+    }
+    if (e.contains('duplicate key') || e.contains('23505')) {
+      return 'فيه حاجة بنفس الاسم موجودة بالفعل.';
+    }
+    if (e.isEmpty) return 'مقدرتش أحفظ على السيرفر، جرب تاني.';
+    return 'السيرفر رفض الحفظ: $e';
   }
 
   /// صاحب المتجر بيطلع كود استرجاع للعميل اللي نسي كلمة السر.
