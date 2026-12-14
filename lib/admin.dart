@@ -1822,48 +1822,107 @@ class _AdminHomeState extends State<AdminHome> {
   Future<void> _catDialog() async {
     final name = TextEditingController();
     final img = TextEditingController(text: 'assets/products/tomato.jpg');
+    var uploading = false;
+    String? uploadErr;
     await showDialog<void>(
       context: context,
-      builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        child: Container(
-          width: 420,
-          padding: const EdgeInsets.all(20),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('قسم جديد', style: ts(16, FontWeight.w900, C.ink)),
-            const SizedBox(height: 16),
-            _formField('اسم القسم', name),
-            const SizedBox(height: 12),
-            _formField('رابط صورة القسم', img),
-            const SizedBox(height: 18),
-            Row(children: [
-              Expanded(
-                child: GestureDetector(
-                  onTap: () {
-                    if (name.text.trim().isEmpty) return;
-                    admin.addCategory(name.text.trim(), img.text.trim());
-                    Navigator.of(ctx).pop();
-                  },
-                  child: Container(
-                    height: 44,
-                    decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(11)),
-                    child: Center(child: Text('إضافة', style: ts(13, FontWeight.w800, Colors.white))),
-                  ),
-                ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          void safeSet(VoidCallback fn) {
+            try {
+              setLocal(fn);
+            } catch (_) {}
+          }
+
+          return Dialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            child: Container(
+              width: 420,
+              padding: const EdgeInsets.all(20),
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text('قسم جديد', style: ts(16, FontWeight.w900, C.ink)),
+                  const SizedBox(height: 16),
+                  _formField('اسم القسم', name),
+                  const SizedBox(height: 12),
+                  _formField('رابط صورة القسم', img),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    GestureDetector(
+                      onTap: () async {
+                        final picked = await ImagePicker().pickImage(
+                            source: ImageSource.gallery, imageQuality: 80, maxWidth: 1200);
+                        if (picked == null) return;
+                        final bytes = await picked.readAsBytes();
+                        safeSet(() => uploading = true);
+                        final url = await remote.uploadProductImage(bytes, picked.name);
+                        safeSet(() => uploading = false);
+                        if (url == null) {
+                          safeSet(() => uploadErr = 'مقدرتش أرفع الصورة، جرب تاني');
+                          return;
+                        }
+                        img.text = url;
+                        safeSet(() => uploadErr = null);
+                      },
+                      child: Container(
+                        height: 38,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEAF1FF),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFC9DBFF)),
+                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.upload_file_outlined, size: 16, color: C.blue),
+                          const SizedBox(width: 6),
+                          Text(uploading ? 'بيرفع...' : 'ارفع صورة من الجهاز',
+                              style: ts(11.5, FontWeight.w800, C.blue)),
+                        ]),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    if (uploadErr != null)
+                      Expanded(child: Text(uploadErr!, style: ts(10.5, FontWeight.w700, C.red))),
+                  ]),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    if (img.text.trim().isNotEmpty)
+                      PImg(img.text, width: 54, height: 54, radius: BorderRadius.circular(10)),
+                    if (img.text.trim().isNotEmpty) const SizedBox(width: 10),
+                    Text('المعاينة', style: ts(11, FontWeight.w600, C.grey)),
+                  ]),
+                  const SizedBox(height: 18),
+                  Row(children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () {
+                          if (name.text.trim().isEmpty) return;
+                          admin.addCategory(name.text.trim(), img.text.trim());
+                          Navigator.of(ctx).pop();
+                        },
+                        child: Container(
+                          height: 44,
+                          decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(11)),
+                          child: Center(child: Text('إضافة', style: ts(13, FontWeight.w800, Colors.white))),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    GestureDetector(
+                      onTap: () => Navigator.of(ctx).pop(),
+                      child: Container(
+                        height: 44,
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(11), border: Border.all(color: C.line)),
+                        child: Center(child: Text('إلغاء', style: ts(13, FontWeight.w700, C.grey))),
+                      ),
+                    ),
+                  ]),
+                ]),
               ),
-              const SizedBox(width: 10),
-              GestureDetector(
-                onTap: () => Navigator.of(ctx).pop(),
-                child: Container(
-                  height: 44,
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(11), border: Border.all(color: C.line)),
-                  child: Center(child: Text('إلغاء', style: ts(13, FontWeight.w700, C.grey))),
-                ),
-              ),
-            ]),
-          ]),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
