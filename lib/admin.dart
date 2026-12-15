@@ -199,6 +199,9 @@ class AdminState extends ChangeNotifier {
   bool live = false;
   String? syncError;
 
+  /// آخر محاولة لتغيير حالة طلب رفضها السيرفر — بتتعرض فوق جدول الطلبات.
+  String? statusError;
+
   final List<AProduct> items = [];
   final List<Cat> categories = [];
   final List<AOrder> orders = [];
@@ -595,12 +598,43 @@ class AdminState extends ChangeNotifier {
 
   void setStatus(AOrder o, String s) {
     if (!live) return;
+    final prev = o.status;
     o.status = s;
-    // ordersApi هو اللي بيكتب على السيرفر (وبيحفظ نسخة محلية كمان)، فمفيش
-    // داعي ننادي remote.setStatus تاني: قبل كده كان التغيير الواحد بيتكتب
-    // مرتين، وكل كتابة بتسجل سطرين في سجل الحالات.
-    ordersApi.setStatus(o.no, s);
+    statusError = null;
     notifyListeners();
+    // الكتابة بتروح للسيرفر مباشرة، مش من خلال ordersApi، عشان مسار الكتابة
+    // ما يبقاش مربوط بقراءة الكتالوج. ولو السيرفر رفض، الشيب بترجع لحالتها
+    // القديمة وبنقول للمستخدم إنها مااتحفظتش.
+    unawaited(_saveStatus(o, prev, s));
+  }
+
+  Future<void> _saveStatus(AOrder o, String prev, String s) async {
+    final err = await remote.setStatus(o.no, s);
+    if (err == null) {
+      statusError = null;
+    } else {
+      o.status = prev;
+      statusError = 'حالة الطلب #${o.no} مااتحفظتش على السيرفر: ${_statusErrorText(err)}';
+    }
+    notifyListeners();
+  }
+
+  String _statusErrorText(String err) {
+    switch (err) {
+      case 'session_expired':
+        return 'الجلسة انتهت — سجّل دخول تاني';
+      case 'not_admin':
+        return 'مش مسجّل دخول بحساب صاحب المتجر';
+      case 'bad_status':
+      case 'unknown_status':
+        return 'الحالة دي مش معروفة للسيرفر';
+      case 'no_order':
+        return 'الطلب مش موجود في قاعدة البيانات';
+      case 'no_response':
+        return 'السيرفر مردّش';
+      default:
+        return err;
+    }
   }
 
   void nextStatus(AOrder o) {
@@ -1440,6 +1474,22 @@ class _AdminHomeState extends State<AdminHome> {
           _stat('توصيل غير محسوب', '${admin.missingFeeCount}', C.red, Icons.error_outline),
       ]),
       const SizedBox(height: 16),
+      if (admin.statusError != null) ...[
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFDECEC),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFF3C2C2)),
+          ),
+          child: Row(children: [
+            const Icon(Icons.error_outline, size: 15, color: C.red),
+            const SizedBox(width: 6),
+            Expanded(child: Text(admin.statusError!, style: ts(11.5, FontWeight.w700, C.red))),
+          ]),
+        ),
+        const SizedBox(height: 12),
+      ],
       _panel(
         title: 'كل الطلبات',
         child: _tableWrap([
