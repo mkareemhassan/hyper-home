@@ -1,0 +1,48 @@
+name: hyper_home
+description: هايبر هوم - تطبيق بقالة (نسخة تجريبية)
+publish_to: none
+version: 1.11.12+11113
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  shared_preferences: ^2.2.0
+  http: ^1.2.0
+  url_launcher: ^6.2.0
+  image_picker: ^1.1.2
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
+  geolocator: ^14.2.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo.png
+    - assets/banner_cart2.jpg
+    - assets/banner_karim.jpg
+    - assets/banner_cart3.jpg
+    - assets/banner_cart4.jpg
+    - assets/banner_final.jpg
+    - assets/banner_final_v2.jpg
+    - assets/logo_cart.png
+    - assets/logo_word.png
+    - assets/logo_bar.png
+    - assets/products/
+  fonts:
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo-400.ttf
+          weight: 400
+        - asset: assets/fonts/Cairo-500.ttf
+          weight: 500
+        - asset: assets/fonts/Cairo-600.ttf
+          weight: 600
+        - asset: assets/fonts/Cairo-700.ttf
+          weight: 700
+        - asset: assets/fonts/Cairo-800.ttf
+          weight: 800
+        - asset: assets/fonts/Cairo-900.ttf
+          weight: 900
