@@ -114,18 +114,22 @@ class CourierDeleteResult {
 class Remote {
   /// هل البيانات المعروضة حالياً جاية من السيرفر فعلاً؟
   bool live = false;
+
+  /// السيرفر رد فعلًا بكتالوج فاضي (مفيش ولا منتج). ده مش نفس إن السيرفر
+  /// واقع: في الحالة دي بنعرض «المتجر بيتجهّز» بدل منتجات الديمو.
+  bool catalogEmpty = false;
   String? lastError;
   final Map<String, String> _uuidByCode = {};
 
   String? uuidOf(String code) => _uuidByCode[code];
 
   Future<bool> init() async {
-    final ok = await loadCatalog();
-    if (ok) {
-      ordersApi = RemoteOrdersApi(this);
-      trackingApi = RemoteTrackingApi(this);
-    }
-    return ok;
+    // الكتابة على السيرفر مش شرطها إن الكتالوج اتقرأ: وقت ما المتجر بيتجهّز
+    // الكتالوج بيبقى فاضي، والداشبورد لسه لازم يحفظ على السيرفر. قبل كده
+    // الحفظ كان بيروح للمخزن المحلي ويسكت، والحالة بترجع للي في الداتا.
+    ordersApi = RemoteOrdersApi(this);
+    trackingApi = RemoteTrackingApi(this);
+    return await loadCatalog();
   }
 
   /// يقرأ الأقسام والمنتجات من قاعدة البيانات. بيرجع false لو فشل.
@@ -204,8 +208,20 @@ class Remote {
         ));
       }
 
-      if (newProducts.isEmpty) throw 'empty catalog';
+      if (newProducts.isEmpty) {
+        // السيرفر رد ومفيش ولا منتج: دي مش حالة عطل، دي متجر فاضي.
+        // مانوقعش على منتجات الديمو، عشان العميل مايطلبش حاجة مش موجودة.
+        catalogEmpty = true;
+        products = const [];
+        cats = newCats;
+        app.setZones(newZones);
+        live = true;
+        lastError = null;
+        app.refresh();
+        return true;
+      }
 
+      catalogEmpty = false;
       cats = newCats.isEmpty ? catsSeed : newCats;
       products = newProducts;
       app.setZones(newZones);
@@ -292,13 +308,17 @@ class Remote {
   /// تغيير حالة طلب من لوحة التحكم. السجل بيتكتب مرة واحدة جوّه الدالة
   /// admin_set_order_status على السيرفر، فمفيش كتابة تانية من هنا: قبل كده
   /// كان كل تغيير بيتسجل مرتين بنفس الثانية.
-  Future<void> setStatus(int no, String status) async {
+  /// بترجع null لو السيرفر قبل التغيير، أو نص سبب الرفض. قبل كده كان
+  /// النداء بيسكت عن أي رفض، فاللوحة كانت بتوري الشيب أخضر والحالة مش
+  /// متحفظة أصلًا.
+  Future<String?> setStatus(int no, String status) async {
     final en = enStatus(status);
     // حالة مش معروفة؟ مش بنكتب حاجة خالص بدل ما نكتب حالة غلط.
-    if (en == null) return;
-    try {
-      await rpc('admin_set_order_status', {'p_order': 'HH-$no', 'p_status': en});
-    } catch (_) {}
+    if (en == null) return 'unknown_status';
+    final r = await rpc('admin_set_order_status', {'p_order': 'HH-$no', 'p_status': en});
+    if (r is Map && r['ok'] == true) return null;
+    if (r is Map && r['error'] != null) return '${r['error']}';
+    return lastError ?? 'no_response';
   }
 
 
@@ -909,8 +929,10 @@ class RemoteOrdersApi implements OrdersApi {
 
   @override
   Future<void> setStatus(int no, String status) async {
-    await r.setStatus(no, status);
-    await _local.setStatus(no, status);
+    // المخزن المحلي بيتكتب بس لو السيرفر قبل، عشان شاشة التتبع ما توريش
+    // حالة مش موجودة في قاعدة البيانات.
+    final err = await r.setStatus(no, status);
+    if (err == null) await _local.setStatus(no, status);
   }
 }
 
