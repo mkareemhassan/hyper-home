@@ -79,7 +79,9 @@ class Product {
 class Cat {
   final String name;
   final String img;
-  const Cat(this.name, this.img);
+  /// Database UUID; seed/demo categories may not have one.
+  final String? id;
+  const Cat(this.name, this.img, {this.id});
 }
 
 /// منطقة توصيل وسعرها. الأسعار بتيجي من قاعدة البيانات وبس، والسلة
