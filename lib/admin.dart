@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'data.dart';
 import 'image_pick.dart';
@@ -35,6 +36,10 @@ class AProduct {
   int price;
   int? oldPrice;
   bool stock;
+
+  /// الـ uuid بتاع الصف في جدول `products`. ده المفتاح اللي بنعدّل ونمسح بيه،
+  /// لأن المنتج اللي بيتضاف من الداشبورد مالوش `code`.
+  String? rowId;
   AProduct({
     required this.id,
     required this.name,
@@ -44,6 +49,7 @@ class AProduct {
     required this.price,
     this.oldPrice,
     this.stock = true,
+    this.rowId,
   });
 
   /// نسبة الخصم بتتحسب من السعرين. لو مفيش سعر قديم أو مش أكبر من الجديد، مفيش خصم.
@@ -289,6 +295,7 @@ class AdminState extends ChangeNotifier {
       for (final p in proRows) {
         final rel = p['categories'];
         items.add(AProduct(
+          rowId: (p['id'] ?? '').toString(),
           id: (p['code'] ?? '').toString(),
           name: (p['name'] ?? '').toString(),
           cat: rel is Map ? (rel['name'] ?? '').toString() : '',
@@ -616,34 +623,70 @@ class AdminState extends ChangeNotifier {
     return true;
   }
 
-  void saveProduct(AProduct p, {bool isNew = false}) {
-    if (!live) return;
-    if (isNew) items.insert(0, p);
-    if (live) {
-      final row = {
-        'name': p.name,
-        'price': p.price,
-        'old_price': p.oldPrice,
-        'unit': p.unit,
-        'description': '',
-        'image': p.img,
-        'stock': p.stock ? 25 : 0,
-        'is_active': true,
-      };
-      if (isNew) {
-        remote.saveProductRow(row: row);
-      } else {
-        remote.saveProductRow(code: p.id, row: row);
-      }
-    }
-    notifyListeners();
+  /// كود منتج جديد. كل صف لازم يبقى له code: التطبيق بيربط المنتج بالـ code
+  /// (`_uuidByCode`) والسلة بتبعته في الطلب — من غيره الصنف مايتطلبش أصلاً.
+  String newProductCode() {
+    final ms = DateTime.now().millisecondsSinceEpoch;
+    final rnd = math.Random().nextInt(0x10000).toRadixString(16).padLeft(4, '0');
+    return 'p$ms$rnd';
   }
 
-  void deleteProduct(AProduct p) {
-    if (!live) return;
-    items.remove(p);
-    if (live) remote.deleteProductRow(p.id);
+  /// رسالة عربية واضحة لأي فشل في كتابة المنتجات — بدل ما الفورم يسكت.
+  String productWriteError(String? raw) {
+    if (raw == null || raw.isEmpty) return 'مش قادر أوصل للسيرفر — جرّب تاني';
+    if (raw == 'session_expired') return 'جلسة الدخول انتهت — سجّل دخول تاني وكرّر';
+    if (raw == 'no_row') return 'الصنف مش موجود في قاعدة البيانات (اتمسح أو الكود اتغير) — اعمل تحديث للصفحة وجرّب تاني';
+    if (raw.contains('23505') || raw.contains('duplicate key')) return 'فيه منتج بنفس الكود — جرّب تاني';
+    if (raw.contains('42501') || raw.contains('permission denied') || raw.contains(' 401') || raw.contains(' 403')) {
+      return 'السيرفر رفض العملية (صلاحيات) — اتأكد إنك داخل بحساب المالك';
+    }
+    return 'العملية فشلت على السيرفر: $raw';
+  }
+
+  /// بيرجع نص الخطأ، أو null لو الحفظ نجح. الجديد بياخد code متولّد،
+  /// والتعديل بيمسك على الـ uuid بتاع الصف.
+  Future<String?> saveProduct(AProduct p, {bool isNew = false}) async {
+    if (!live) {
+      if (isNew) items.insert(0, p);
+      notifyListeners();
+      return null;
+    }
+    final row = <String, dynamic>{
+      'name': p.name,
+      'price': p.price,
+      'old_price': p.oldPrice,
+      'unit': p.unit,
+      'description': '',
+      'image': p.img,
+      'stock': p.stock ? 25 : 0,
+      'is_active': true,
+    };
+    if (isNew) row['code'] = newProductCode();
+    final ok = await remote.saveProductRow(
+      rowId: isNew ? null : p.rowId,
+      code: isNew ? null : p.id,
+      row: row,
+    );
+    if (!ok) return productWriteError(remote.lastError);
+    // بنقرا من السيرفر تاني عشان الصف الجديد ياخد الـ uuid والـ code الحقيقيين،
+    // وعشان اللي على الشاشة يبقى نفس اللي في قاعدة البيانات.
+    await loadServer();
     notifyListeners();
+    return null;
+  }
+
+  /// بيرجع نص الخطأ، أو null لو المسح نجح فعلاً في قاعدة البيانات.
+  Future<String?> deleteProduct(AProduct p) async {
+    if (!live) {
+      items.remove(p);
+      notifyListeners();
+      return null;
+    }
+    final ok = await remote.deleteProductRow(rowId: p.rowId, code: p.id);
+    if (!ok) return productWriteError(remote.lastError);
+    items.remove(p);
+    notifyListeners();
+    return null;
   }
 
   /// حفظ كوبون (جديد أو تعديل). بيرجع نص الخطأ أو null.
@@ -1610,7 +1653,15 @@ class _AdminHomeState extends State<AdminHome> {
           child: Row(children: [
             _iconBtn(Icons.edit_outlined, C.blue, () => _productDialog(p: p)),
             const SizedBox(width: 8),
-            _iconBtn(Icons.delete_outline, C.red, () => admin.deleteProduct(p)),
+            _iconBtn(Icons.delete_outline, C.red, () async {
+              final e = await admin.deleteProduct(p);
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(e ?? 'اتمسح «${p.name}» من قاعدة البيانات'),
+                backgroundColor: e == null ? const Color(0xFF1E9E5A) : C.red,
+                behavior: SnackBarBehavior.floating,
+              ));
+            }),
           ]),
         ),
       ]),
@@ -1627,6 +1678,7 @@ class _AdminHomeState extends State<AdminHome> {
     var cat = p?.cat ?? presetCat ?? (admin.categories.isEmpty ? 'خضار وفاكهة' : admin.categories.first.name);
     var stock = p?.stock ?? true;
     var uploading = false;
+    var saving = false;
     String? uploadErr;
     String? err;
 
@@ -1744,7 +1796,8 @@ class _AdminHomeState extends State<AdminHome> {
                 Row(children: [
                   Expanded(
                     child: GestureDetector(
-                      onTap: () {
+                      onTap: () async {
+                        if (saving) return;
                         final nm = name.text.trim();
                         final pr = parseIntLoose(price.text);
                         final oldText = oldP.text.trim();
@@ -1771,10 +1824,12 @@ class _AdminHomeState extends State<AdminHome> {
                         }
                         setLocal(() => err = null);
                         final old = oldRaw;
+                        setLocal(() => saving = true);
+                        String? werr;
                         if (isNew) {
-                          admin.saveProduct(
+                          werr = await admin.saveProduct(
                             AProduct(
-                              id: 'p${100 + admin.items.length}',
+                              id: '',
                               name: nm,
                               cat: cat,
                               img: img.text.trim(),
@@ -1793,14 +1848,23 @@ class _AdminHomeState extends State<AdminHome> {
                           p.unit = unit.text.trim();
                           p.img = img.text.trim();
                           p.stock = stock;
-                          admin.saveProduct(p);
+                          werr = await admin.saveProduct(p);
+                        }
+                        if (!mounted) return;
+                        setLocal(() => saving = false);
+                        if (werr != null) {
+                          // الفورم بيفضل مفتوح بالبيانات زي ما هي عشان مايخسرهاش
+                          setLocal(() => err = werr);
+                          return;
                         }
                         Navigator.of(ctx).pop();
                       },
                       child: Container(
                         height: 44,
                         decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(11)),
-                        child: Center(child: Text(isNew ? 'إضافة المنتج' : 'حفظ التعديل', style: ts(13, FontWeight.w800, Colors.white))),
+                        child: Center(
+                            child: Text(saving ? 'بيحفظ...' : (isNew ? 'إضافة المنتج' : 'حفظ التعديل'),
+                                style: ts(13, FontWeight.w800, Colors.white))),
                       ),
                     ),
                   ),

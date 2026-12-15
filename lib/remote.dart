@@ -398,12 +398,82 @@ class Remote {
     }
   }
 
-  Future<bool> saveProductRow({String? code, required Map<String, dynamic> row}) async {
-    if (code == null || code.isEmpty) return _write('products', body: row);
-    return _write('products?code=eq.${Uri.encodeComponent(code)}', method: 'PATCH', body: row);
+  /// نسخة من `_write` بترجّع الصفوف اللي السيرفر رجّعها فعلاً (return=representation).
+  ///
+  /// ليه؟ لأن `return=minimal` بيرجّع 204 حتى لو الـ PATCH أو الـ DELETE ماطابقش
+  /// ولا صف — فالداشبورد كانت بتشيل الصنف من الشاشة وتسيب الصف في الجدول.
+  /// null = الطلب فشل (السبب في lastError)، [] = الطلب نجح بس مفيش صف اتطابق.
+  Future<List<dynamic>?> _writeRepr(String path, {String method = 'POST', Object? body}) async {
+    try {
+      if (!await ensureAdminSession()) {
+        lastError = 'session_expired';
+        return null;
+      }
+      final uri = Uri.parse('$supaUrl/rest/v1/$path');
+      final h = {..._headers, 'Prefer': 'return=representation'};
+      http.Response res;
+      if (method == 'POST') {
+        res = await http.post(uri, headers: h, body: jsonEncode(body)).timeout(_timeout);
+      } else if (method == 'PATCH') {
+        res = await http.patch(uri, headers: h, body: jsonEncode(body)).timeout(_timeout);
+      } else {
+        res = await http.delete(uri, headers: h).timeout(_timeout);
+      }
+      if (res.statusCode >= 300) {
+        lastError = '$path ${res.statusCode} ${utf8.decode(res.bodyBytes)}';
+        return null;
+      }
+      final d = jsonDecode(utf8.decode(res.bodyBytes));
+      return d is List ? d : <dynamic>[];
+    } catch (e) {
+      lastError = e.toString();
+      return null;
+    }
   }
 
-  Future<bool> deleteProductRow(String code) => _write('products?code=eq.${Uri.encodeComponent(code)}', method: 'DELETE');
+  /// إضافة أو تعديل منتج.
+  ///
+  /// التعديل بيستهدف `id` (الـ uuid بتاع الصف) لأن أي منتج بيتضاف من الداشبورد
+  /// مالوش code، فكان `code=eq.` بيطابق صفر صفوف. لو الـ uuid مش متاح بنرجع للـ code.
+  /// بيرجع false لو مفيش صف اتطابق — عشان الشاشة ماتقولش "تم" على حاجة ماحصلتش.
+  Future<bool> saveProductRow({String? rowId, String? code, required Map<String, dynamic> row}) async {
+    final hasId = rowId != null && rowId.isNotEmpty;
+    final hasCode = code != null && code.isNotEmpty;
+    if (!hasId && !hasCode) {
+      final ins = await _writeRepr('products', body: row);
+      return ins != null && ins.isNotEmpty;
+    }
+    final path = hasId
+        ? 'products?id=eq.${Uri.encodeComponent(rowId)}'
+        : 'products?code=eq.${Uri.encodeComponent(code!)}';
+    final r = await _writeRepr(path, method: 'PATCH', body: row);
+    if (r == null) return false;
+    if (r.isEmpty) {
+      lastError = 'no_row';
+      return false;
+    }
+    return true;
+  }
+
+  /// مسح منتج. نفس القاعدة: `id` الأول، و false لو مفيش صف اتطابق.
+  Future<bool> deleteProductRow({String? rowId, String? code}) async {
+    final hasId = rowId != null && rowId.isNotEmpty;
+    final hasCode = code != null && code.isNotEmpty;
+    if (!hasId && !hasCode) {
+      lastError = 'no_row';
+      return false;
+    }
+    final path = hasId
+        ? 'products?id=eq.${Uri.encodeComponent(rowId)}'
+        : 'products?code=eq.${Uri.encodeComponent(code!)}';
+    final r = await _writeRepr(path, method: 'DELETE');
+    if (r == null) return false;
+    if (r.isEmpty) {
+      lastError = 'no_row';
+      return false;
+    }
+    return true;
+  }
 
   Future<bool> addCategoryRow(String name, String image) =>
       _write('categories', body: {'name': name, 'image': image});
