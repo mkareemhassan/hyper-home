@@ -8,6 +8,7 @@ import 'state.dart';
 import 'features.dart';
 import 'map_picker.dart';
 import 'numbers.dart';
+import 'remote.dart';
 import 'store.dart';
 import 'widgets.dart';
 
@@ -301,12 +302,19 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _grid(BuildContext context, List<Product> list) {
     if (list.isEmpty) {
+      final empty = remote.catalogEmpty;
       return Padding(
         padding: const EdgeInsets.all(32),
         child: Column(children: [
-          const Icon(Icons.search_off, size: 42, color: C.grey),
+          Icon(empty ? Icons.storefront_outlined : Icons.search_off, size: 42, color: C.grey),
           const SizedBox(height: 10),
-          Text('مفيش منتج بالاسم ده', style: ts(14, FontWeight.w700, C.ink)),
+          Text(empty ? 'المتجر لسه بيتجهّز' : 'مفيش منتج بالاسم ده',
+              style: ts(14, FontWeight.w700, C.ink)),
+          if (empty) ...[
+            const SizedBox(height: 6),
+            Text('مفيش منتجات متاحة دلوقتي. جرّب تاني بعد شوية.',
+                textAlign: TextAlign.center, style: ts(12, FontWeight.w600, C.grey)),
+          ],
         ]),
       );
     }
