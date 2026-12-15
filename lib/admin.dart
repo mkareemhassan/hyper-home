@@ -36,6 +36,8 @@ class AProduct {
   int price;
   int? oldPrice;
   bool stock;
+  String description;
+  bool isActive;
 
   /// الـ uuid بتاع الصف في جدول `products`. ده المفتاح اللي بنعدّل ونمسح بيه،
   /// لأن المنتج اللي بيتضاف من الداشبورد مالوش `code`.
@@ -49,6 +51,8 @@ class AProduct {
     required this.price,
     this.oldPrice,
     this.stock = true,
+    this.description = '',
+    this.isActive = true,
     this.rowId,
   });
 
@@ -296,7 +300,11 @@ class AdminState extends ChangeNotifier {
 
       categories
         ..clear()
-        ..addAll(catRows.map((c) => Cat((c['name'] ?? '').toString(), (c['image'] ?? '').toString())));
+        ..addAll(catRows.map((c) => Cat(
+              (c['name'] ?? '').toString(),
+              (c['image'] ?? '').toString(),
+              id: (c['id'] ?? '').toString(),
+            )));
 
       items.clear();
       for (final p in proRows) {
@@ -311,6 +319,8 @@ class AdminState extends ChangeNotifier {
           price: ((p['price'] as num?) ?? 0).round(),
           oldPrice: (p['old_price'] as num?)?.round(),
           stock: ((p['stock'] as num?) ?? 0) > 0,
+          description: (p['description'] ?? '').toString(),
+          isActive: p['is_active'] == true,
         ));
       }
 
@@ -688,15 +698,26 @@ class AdminState extends ChangeNotifier {
       notifyListeners();
       return null;
     }
+    String? categoryId;
+    for (final category in categories) {
+      if (category.name == p.cat) {
+        categoryId = category.id;
+        break;
+      }
+    }
+    if (categoryId == null || categoryId.isEmpty) {
+      return 'اختار قسم موجود قبل ما تحفظ المنتج';
+    }
     final row = <String, dynamic>{
       'name': p.name,
+      'category_id': categoryId,
       'price': p.price,
       'old_price': p.oldPrice,
       'unit': p.unit,
-      'description': '',
+      'description': p.description,
       'image': p.img,
       'stock': p.stock ? 25 : 0,
-      'is_active': true,
+      'is_active': p.isActive,
     };
     if (isNew) row['code'] = newProductCode();
     final ok = await remote.saveProductRow(
@@ -758,9 +779,9 @@ class AdminState extends ChangeNotifier {
   /// تقول لصاحب المتجر لو الحفظ فشل بدل ما القسم يختفي بعد التحديث.
   Future<bool> addCategory(String name, String img) async {
     if (!live) return false;
-    final ok = await remote.addCategoryRow(name, img);
-    if (!ok) return false;
-    categories.add(Cat(name, img));
+    final id = await remote.addCategoryRow(name, img);
+    if (id == null) return false;
+    categories.add(Cat(name, img, id: id));
     notifyListeners();
     return true;
   }
