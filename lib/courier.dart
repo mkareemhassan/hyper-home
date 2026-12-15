@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'data.dart';
+import 'numbers.dart';
 import 'remote.dart';
 import 'wake_lock.dart';
 import 'widgets.dart';
@@ -175,7 +176,7 @@ class _CourierPageState extends State<CourierPage> {
   }
 
   Future<void> _signIn() async {
-    final u = userC.text.trim();
+    final u = normalizeDigits(userC.text).trim();
     final p = passC.text;
     if (u.length < 4 || p.length < 4) {
       setState(() => err = 'اكتب رقم الموبايل وكلمة السر');

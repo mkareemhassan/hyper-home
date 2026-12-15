@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'data.dart';
 import 'image_pick.dart';
+import 'numbers.dart';
 import 'remote.dart';
 import 'store.dart';
 import 'widgets.dart';
@@ -1627,6 +1628,7 @@ class _AdminHomeState extends State<AdminHome> {
     var stock = p?.stock ?? true;
     var uploading = false;
     String? uploadErr;
+    String? err;
 
     await showDialog<void>(
       context: context,
@@ -1734,20 +1736,46 @@ class _AdminHomeState extends State<AdminHome> {
                   Text('متاح في المخزون', style: ts(11.5, FontWeight.w700, C.ink)),
                   Switch(value: stock, onChanged: (v) => setLocal(() => stock = v)),
                 ]),
+                if (err != null) ...[
+                  const SizedBox(height: 10),
+                  Text(err!, style: ts(11, FontWeight.w700, C.red)),
+                ],
                 const SizedBox(height: 18),
                 Row(children: [
                   Expanded(
                     child: GestureDetector(
                       onTap: () {
-                        final pr = int.tryParse(price.text.trim()) ?? 0;
-                        final oldRaw = int.tryParse(oldP.text.trim()) ?? 0;
-                        final old = oldRaw > pr && pr > 0 ? oldRaw : null;
-                        if (name.text.trim().isEmpty || pr <= 0) return;
+                        final nm = name.text.trim();
+                        final pr = parseIntLoose(price.text);
+                        final oldText = oldP.text.trim();
+                        final oldRaw = oldText.isEmpty ? null : parseIntLoose(oldText);
+                        if (nm.isEmpty) {
+                          setLocal(() => err = 'اكتب اسم المنتج');
+                          return;
+                        }
+                        if (pr == null) {
+                          setLocal(() => err = 'السعر لازم يكون رقم — اكتب 25 أو ٢٥');
+                          return;
+                        }
+                        if (pr <= 0) {
+                          setLocal(() => err = 'السعر لازم يكون أكبر من صفر');
+                          return;
+                        }
+                        if (oldText.isNotEmpty && oldRaw == null) {
+                          setLocal(() => err = 'السعر قبل الخصم لازم يكون رقم — أو سيبه فاضي');
+                          return;
+                        }
+                        if (oldRaw != null && oldRaw <= pr) {
+                          setLocal(() => err = 'السعر قبل الخصم لازم يكون أكبر من سعر البيع');
+                          return;
+                        }
+                        setLocal(() => err = null);
+                        final old = oldRaw;
                         if (isNew) {
                           admin.saveProduct(
                             AProduct(
                               id: 'p${100 + admin.items.length}',
-                              name: name.text.trim(),
+                              name: nm,
                               cat: cat,
                               img: img.text.trim(),
                               unit: unit.text.trim(),
@@ -1758,14 +1786,14 @@ class _AdminHomeState extends State<AdminHome> {
                             isNew: true,
                           );
                         } else {
-                          p!.name = name.text.trim();
+                          p.name = nm;
                           p.price = pr;
                           p.oldPrice = old;
                           p.cat = cat;
                           p.unit = unit.text.trim();
                           p.img = img.text.trim();
                           p.stock = stock;
-                          admin.saveProduct(p!);
+                          admin.saveProduct(p);
                         }
                         Navigator.of(ctx).pop();
                       },
@@ -2077,21 +2105,53 @@ class _AdminHomeState extends State<AdminHome> {
                   Expanded(
                     child: GestureDetector(
                       onTap: () async {
+                        final codeText = code.text.trim().toUpperCase();
+                        final val = parseIntLoose(value.text);
+                        final minText = minOrder.text.trim();
+                        final minVal = minText.isEmpty ? 0 : parseIntLoose(minText);
+                        final limitText = limit.text.trim();
+                        final limitVal = limitText.isEmpty ? null : parseIntLoose(limitText);
+                        if (codeText.length < 2) {
+                          setLocal(() => err = 'اكتب كود الخصم (حرفين على الأقل)');
+                          return;
+                        }
+                        if (val == null) {
+                          setLocal(() => err = kind == 'percent'
+                              ? 'اكتب نسبة الخصم بالأرقام — مثال: 10 أو ١٠'
+                              : 'اكتب قيمة الخصم بالأرقام — مثال: 25 أو ٢٥');
+                          return;
+                        }
+                        if (val <= 0) {
+                          setLocal(() => err = 'قيمة الخصم لازم تكون أكبر من صفر');
+                          return;
+                        }
+                        if (kind == 'percent' && val > 100) {
+                          setLocal(() => err = 'النسبة لازم تكون 100% أو أقل');
+                          return;
+                        }
+                        if (minVal == null) {
+                          setLocal(() => err = 'أقل قيمة طلب لازم تكون رقم — أو سيبها فاضية');
+                          return;
+                        }
+                        if (limitText.isNotEmpty && limitVal == null) {
+                          setLocal(() => err = 'أقصى عدد استخدامات لازم يكون رقم — أو سيبه فاضي');
+                          return;
+                        }
+                        if (limitVal != null && limitVal <= 0) {
+                          setLocal(() => err = 'أقصى عدد استخدامات لازم يكون أكبر من صفر');
+                          return;
+                        }
                         final cc = ACoupon(
                           id: c?.id ?? '',
-                          code: code.text.trim().toUpperCase(),
+                          code: codeText,
                           kind: kind,
-                          value: int.tryParse(value.text.trim()) ?? 0,
-                          minOrder: int.tryParse(minOrder.text.trim()) ?? 0,
+                          value: val,
+                          minOrder: minVal,
                           expiresAt: c?.expiresAt,
-                          usageLimit: limit.text.trim().isEmpty ? null : int.tryParse(limit.text.trim()),
+                          usageLimit: limitVal,
                           usedCount: c?.usedCount ?? 0,
                           active: active,
                         );
-                        if (cc.code.length < 2 || cc.value <= 0) {
-                          setLocal(() => err = 'اكتب الكود وقيمة الخصم');
-                          return;
-                        }
                         final e = await admin.saveCoupon(cc);
                         if (!mounted) return;
                         if (e != null) {
@@ -2281,13 +2341,17 @@ class _AdminHomeState extends State<AdminHome> {
                           ? null
                           : () async {
                               final n = name.text.trim();
-                              final f = int.tryParse(fee.text.trim().replaceAll(',', ''));
+                              final f = parseIntLoose(fee.text);
                               if (n.isEmpty) {
                                 setLocal(() => err = 'اكتب اسم المنطقة');
                                 return;
                               }
-                              if (f == null || f < 0) {
-                                setLocal(() => err = 'اكتب سعر صحيح (رقم من صفر وطالع)');
+                              if (f == null) {
+                                setLocal(() => err = 'اكتب سعر التوصيل بالأرقام — مثال: 15 أو ١٥');
+                                return;
+                              }
+                              if (f < 0) {
+                                setLocal(() => err = 'سعر التوصيل ماينفعش يكون أقل من صفر');
                                 return;
                               }
                               setLocal(() {
@@ -2664,11 +2728,15 @@ class _AdminHomeState extends State<AdminHome> {
                   child: GestureDetector(
                     onTap: () async {
                       final n = name.text.trim();
-                      final ph = phone.text.trim();
+                      final ph = normalizePhone(phone.text);
                       final u = user.text.trim();
                       final pw = pass.text.trim();
                       if (n.isEmpty || ph.isEmpty || u.isEmpty || pw.length < 6) {
                         setLocal(() => err = 'املأ الاسم والموبايل واسم الدخول، وكلمة مرور 6 حروف على الأقل');
+                        return;
+                      }
+                      if (!RegExp(r'^\+?\d{8,15}$').hasMatch(ph)) {
+                        setLocal(() => err = 'رقم الموبايل لازم يكون أرقام بس (8 لـ 15 رقم)');
                         return;
                       }
                       if (admin.couriers.any((c) => c.username == u)) {

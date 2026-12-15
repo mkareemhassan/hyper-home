@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'auth.dart';
 import 'customer.dart';
 import 'data.dart';
+import 'numbers.dart';
 import 'remote.dart';
 import 'store.dart';
 
@@ -331,7 +332,7 @@ class AppState extends ChangeNotifier {
   bool couponBusy = false;
 
   Future<void> applyCouponServer(String code) async {
-    final c = code.trim().toUpperCase();
+    final c = normalizeDigits(code).trim().toUpperCase();
     if (c.isEmpty) {
       coupon = '';
       discount = 0;

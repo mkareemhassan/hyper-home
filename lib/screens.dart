@@ -7,6 +7,7 @@ import 'data.dart';
 import 'state.dart';
 import 'features.dart';
 import 'map_picker.dart';
+import 'numbers.dart';
 import 'store.dart';
 import 'widgets.dart';
 
@@ -1238,7 +1239,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       // لو العميل عمل حساب من نفس شاشة الطلب، الحقول دي بتفضل فاضية
                       // فبنرجع لاسم ورقم الحساب بدل ما نوقفه ومايقدرش يكمل.
                       final nm = nameC.text.trim().isEmpty ? (app.name ?? '').trim() : nameC.text.trim();
-                      final ph = phoneC.text.trim().isEmpty ? (app.phone ?? '').trim() : phoneC.text.trim();
+                      final ph = phoneC.text.trim().isEmpty
+                          ? normalizePhone(app.phone ?? '')
+                          : normalizePhone(phoneC.text);
                       if (step == 0) {
                         if (nm.isEmpty || ph.isEmpty) {
                           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -2315,7 +2318,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
-    final p = phoneC.text.trim();
+    final p = normalizePhone(phoneC.text);
     final w = passC.text;
     if (p.length < 8) {
       setState(() => err = 'اكتب رقم موبايل صحيح');
@@ -2407,8 +2410,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   }
 
   Future<void> _submit() async {
-    final p = phoneC.text.trim();
-    final c = codeC.text.trim();
+    final p = normalizePhone(phoneC.text);
+    final c = normalizeDigits(codeC.text).trim();
     final w = passC.text;
     if (p.length < 8) {
       setState(() => err = 'اكتب رقم موبايل صحيح');
@@ -2495,7 +2498,7 @@ class _SignupScreenState extends State<SignupScreen> {
 
   Future<void> _submit() async {
     final n = nameC.text.trim();
-    final p = phoneC.text.trim();
+    final p = normalizePhone(phoneC.text);
     final w = passC.text;
     if (n.length < 3) {
       setState(() => err = 'اكتب اسمك');
