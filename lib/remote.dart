@@ -132,7 +132,7 @@ class Remote {
   Future<bool> loadCatalog() async {
     try {
       final cRes = await http
-          .get(Uri.parse('$supaUrl/rest/v1/categories?select=name,image&order=sort_order.asc'),
+          .get(Uri.parse('$supaUrl/rest/v1/categories?select=id,name,image&order=sort_order.asc'),
               headers: _headers)
           .timeout(_timeout);
       if (cRes.statusCode != 200) throw 'categories ${cRes.statusCode}';
@@ -172,7 +172,11 @@ class Remote {
         final m = c as Map<String, dynamic>;
         final name = (m['name'] ?? '').toString();
         if (name.isEmpty) continue;
-        newCats.add(Cat(name, (m['image'] ?? '').toString()));
+        newCats.add(Cat(
+          name,
+          (m['image'] ?? '').toString(),
+          id: (m['id'] ?? '').toString(),
+        ));
       }
 
       final newProducts = <Product>[];
@@ -303,7 +307,7 @@ class Remote {
   Future<Map<String, dynamic>?> adminLoad() async {
     try {
       final catRes = await http
-          .get(Uri.parse('$supaUrl/rest/v1/categories?select=name,image&order=sort_order.asc'), headers: _headers)
+          .get(Uri.parse('$supaUrl/rest/v1/categories?select=id,name,image&order=sort_order.asc'), headers: _headers)
           .timeout(_timeout);
       final proRes = await http
           .get(
@@ -473,8 +477,20 @@ class Remote {
     return true;
   }
 
-  Future<bool> addCategoryRow(String name, String image) =>
-      _write('categories', body: {'name': name, 'image': image});
+  Future<String?> addCategoryRow(String name, String image) async {
+    final rows = await _writeRepr('categories', body: {'name': name, 'image': image});
+    if (rows == null) return null;
+    if (rows.isEmpty || rows.first is! Map) {
+      lastError = 'category_insert_returned_no_row';
+      return null;
+    }
+    final id = ((rows.first as Map)['id'] ?? '').toString();
+    if (id.isEmpty) {
+      lastError = 'category_insert_missing_id';
+      return null;
+    }
+    return id;
+  }
 
   Future<bool> deleteCategoryRow(String name) =>
       _write('categories?name=eq.${Uri.encodeComponent(name)}', method: 'DELETE');
