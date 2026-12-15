@@ -138,6 +138,27 @@ class Remote {
       if (pRes.statusCode != 200) throw 'products ${pRes.statusCode}';
       final pList = jsonDecode(utf8.decode(pRes.bodyBytes)) as List;
 
+      // مناطق التوصيل وأسعارها — بتقرأ من نفس الجدول اللي الداشبورد بتكتب فيه.
+      final zRes = await http
+          .get(
+              Uri.parse('$supaUrl/rest/v1/delivery_zones?select=id,name,fee,sort_order&active=eq.true&order=sort_order.asc,name.asc'),
+              headers: _headers)
+          .timeout(_timeout);
+      if (zRes.statusCode != 200) throw 'zones ${zRes.statusCode}';
+      final zList = jsonDecode(utf8.decode(zRes.bodyBytes)) as List;
+      final newZones = <Zone>[];
+      for (final z in zList) {
+        final m = z as Map<String, dynamic>;
+        final name = (m['name'] ?? '').toString().trim();
+        if (name.isEmpty) continue;
+        newZones.add(Zone(
+          (m['id'] ?? '').toString(),
+          name,
+          ((m['fee'] as num?) ?? 0).round(),
+          sort: ((m['sort_order'] as num?) ?? 0).toInt(),
+        ));
+      }
+
       final newCats = <Cat>[];
       for (final c in cList) {
         final m = c as Map<String, dynamic>;
@@ -175,6 +196,7 @@ class Remote {
 
       cats = newCats.isEmpty ? catsSeed : newCats;
       products = newProducts;
+      app.setZones(newZones);
       live = true;
       lastError = null;
       app.refresh();
@@ -185,6 +207,7 @@ class Remote {
       // fallback: البيانات المضمّنة، التطبيق بيفضل شغال
       products = productsSeed;
       cats = catsSeed;
+      app.setZones(const []);
       app.refresh();
       return false;
     }
@@ -193,7 +216,7 @@ class Remote {
   /// بيسجّل الطلب في قاعدة البيانات عن طريق دالة place_order.
   /// السيرفر هو اللي بيولّد رقم الطلب، وبيكتب الأصناف وسجل الحالة مع بعض.
   Future<String?> pushOrder(Order o,
-      {String? customerName, String? phone, String? address, String? couponCode, int discount = 0}) async {
+      {String? customerName, String? phone, String? address, String? couponCode, int discount = 0, String? zone}) async {
     try {
       final items = <Map<String, dynamic>>[];
       for (final l in o.lines) {
@@ -207,19 +230,22 @@ class Remote {
       // مفتاح عشوائي للطلب: بيثبت إن اللي بيقرأ الطلب أو موقعه هو صاحبه.
       final claimKey = _newClaimKey();
       lastClaimKey = claimKey;
+      // سعر التوصيل مش بيتبعت من التطبيق: السيرفر بيجيبه من جدول المناطق
+      // بنفسه على اسم المنطقة دي، والإجمالي بيتحسب هناك برضه.
       final r = await rpc('place_order', {
         'p_claim_key': claimKey,
         'p_customer_name': customerName ?? '',
         'p_customer_phone': phone ?? '',
         'p_address': address ?? '',
         'p_payment_method': app.payment,
-        'p_subtotal': o.total + discount,
+        'p_subtotal': o.lines.fold<int>(0, (a, l) => a + l.p.price * l.qty),
         'p_delivery_fee': 0,
         'p_discount': discount,
         'p_total': o.total,
         'p_items': items,
         'p_coupon_code': couponCode,
         'p_customer_token': customerApi.token,
+        'p_zone': zone ?? '',
       });
       if (r is Map && r['ok'] == true) {
         return (r['order_number'] ?? '').toString();
@@ -289,6 +315,12 @@ class Remote {
       final couRes = await http
           .get(Uri.parse('$supaUrl/rest/v1/couriers?select=id,name,phone,username,status&order=created_at.asc'), headers: _headers)
           .timeout(_timeout);
+      // مناطق التوصيل: الداشبورد بيشوف الموقوفة كمان، مش الشغالة بس.
+      final zonRes = await http
+          .get(
+              Uri.parse('$supaUrl/rest/v1/delivery_zones?select=id,name,fee,sort_order,active&order=sort_order.asc,name.asc'),
+              headers: _headers)
+          .timeout(_timeout);
       final ordRes = await http
           .get(
               Uri.parse('$supaUrl/rest/v1/orders?select=order_number,customer_name,customer_phone,address,created_at,total,status,couriers(name),order_items(quantity,product_name,unit_price)&order=created_at.desc&limit=100'),
@@ -303,6 +335,7 @@ class Remote {
         'products': jsonDecode(utf8.decode(proRes.bodyBytes)),
         'couriers': couRes.statusCode == 200 ? jsonDecode(utf8.decode(couRes.bodyBytes)) : [],
         'orders': jsonDecode(utf8.decode(ordRes.bodyBytes)),
+        'zones': zonRes.statusCode == 200 ? jsonDecode(utf8.decode(zonRes.bodyBytes)) : [],
       };
     } catch (e) {
       lastError = e.toString();
@@ -377,6 +410,14 @@ class Remote {
 
   Future<bool> deleteCategoryRow(String name) =>
       _write('categories?name=eq.${Uri.encodeComponent(name)}', method: 'DELETE');
+
+  /// مناطق التوصيل من الداشبورد: إضافة، تعديل السعر، حذف.
+  Future<bool> saveZoneRow({String? id, required Map<String, dynamic> row}) async {
+    if (id == null || id.isEmpty) return _write('delivery_zones', body: row);
+    return _write('delivery_zones?id=eq.$id', method: 'PATCH', body: row);
+  }
+
+  Future<bool> deleteZoneRow(String id) => _write('delivery_zones?id=eq.$id', method: 'DELETE');
 
   /// دخول لوحة التحكم بحساب حقيقي على Supabase Auth.
   Future<bool> adminSignIn(String email, String password) async {

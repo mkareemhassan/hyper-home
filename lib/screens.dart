@@ -882,6 +882,8 @@ class CartScreen extends StatelessWidget {
                         ],
                         ...lines.map((l) => _line(context, l)),
                         const SizedBox(height: 8),
+                        _zoneCard(context),
+                        const SizedBox(height: 10),
                         const CouponBox(),
                         Container(
                           padding: const EdgeInsets.all(14),
@@ -897,7 +899,10 @@ class CartScreen extends StatelessWidget {
                               _row('خصم ${app.coupon}', '-${money(app.discount)}'),
                             ],
                             const SizedBox(height: 8),
-                            _row('التوصيل', 'مجاناً'),
+                            _row(
+                              app.zone == null ? 'التوصيل' : 'التوصيل — ${app.zone!.name}',
+                              app.zone == null ? 'اختار منطقتك' : money(app.zoneFee),
+                            ),
                             const Padding(
                               padding: EdgeInsets.symmetric(vertical: 10),
                               child: Divider(height: 1, color: C.line),
@@ -919,7 +924,19 @@ class CartScreen extends StatelessWidget {
                 child: SafeArea(
                   top: false,
                   child: GestureDetector(
-                    onTap: () => go(context, const CheckoutScreen()),
+                    onTap: () {
+                      // مفيش طلب من غير منطقة: السعر بيختلف من منطقة للتانية.
+                      if (app.zone == null) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text('اختار منطقة التوصيل الأول عشان نعرف نحسب السعر',
+                              style: ts(12, FontWeight.w700, Colors.white)),
+                          behavior: SnackBarBehavior.floating,
+                          backgroundColor: C.ink,
+                        ));
+                        return;
+                      }
+                      go(context, const CheckoutScreen());
+                    },
                     child: Container(
                       height: 54,
                       decoration: BoxDecoration(color: C.yellow, borderRadius: BorderRadius.circular(14)),
@@ -935,6 +952,64 @@ class CartScreen extends StatelessWidget {
           ]),
         );
       },
+    );
+  }
+
+  /// اختيار منطقة التوصيل. المناطق وأسعارها جاية من الداشبورد،
+  /// والسعر اللي بيتحفظ على الطلب السيرفر هو اللي بيحسبه.
+  Widget _zoneCard(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: C.line),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.location_on_outlined, size: 18, color: C.blue),
+          const SizedBox(width: 6),
+          Text('منطقة التوصيل', style: ts(13, FontWeight.w800, C.ink)),
+          const Spacer(),
+          if (app.zone != null) Text(money(app.zoneFee), style: ts(13, FontWeight.w900, C.blue)),
+        ]),
+        const SizedBox(height: 4),
+        Text(
+          app.zones.isEmpty
+              ? 'مقدرناش نجيب مناطق التوصيل دلوقتي. حدّث الصفحة وحاول تاني.'
+              : 'اختار منطقتك عشان سعر التوصيل يتحسب على الطلب.',
+          style: ts(11, FontWeight.w500, C.grey, h: 1.6),
+        ),
+        if (app.zones.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final z in app.zones)
+                GestureDetector(
+                  onTap: () => app.setZone(z),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: app.zone?.name == z.name ? C.blue : C.bg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: app.zone?.name == z.name ? C.blue : C.line),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(z.name,
+                          style: ts(12, FontWeight.w800, app.zone?.name == z.name ? Colors.white : C.ink)),
+                      const SizedBox(width: 6),
+                      Text('${z.fee} ج.م',
+                          style: ts(11, FontWeight.w700,
+                              app.zone?.name == z.name ? Colors.white70 : C.grey)),
+                    ]),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ]),
     );
   }
 
@@ -1184,6 +1259,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         ));
                         return;
                       }
+                      if (app.zone == null) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text('اختار منطقة التوصيل من السلة الأول',
+                              style: ts(12, FontWeight.w700, Colors.white)),
+                          behavior: SnackBarBehavior.floating,
+                          backgroundColor: C.ink,
+                        ));
+                        return;
+                      }
                       if (step < 2) {
                         setState(() => step++);
                       } else {
@@ -1362,6 +1446,25 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ]),
             )),
         const Divider(height: 20, color: C.line),
+        if (app.discount > 0)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(children: [
+              Text('خصم ${app.coupon}', style: ts(12, FontWeight.w600, C.grey)),
+              const Spacer(),
+              Text('-${money(app.discount)}', style: ts(12, FontWeight.w700, C.ink)),
+            ]),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(children: [
+            Text(app.zone == null ? 'التوصيل' : 'التوصيل — ${app.zone!.name}',
+                style: ts(12, FontWeight.w600, C.grey)),
+            const Spacer(),
+            Text(app.zone == null ? 'اختار منطقتك' : money(app.zoneFee),
+                style: ts(12, FontWeight.w700, app.zone == null ? C.red : C.ink)),
+          ]),
+        ),
         Row(children: [
           Text('الإجمالي', style: ts(14, FontWeight.w800, C.ink)),
           const Spacer(),
@@ -1416,6 +1519,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ],
       ])),
       const SizedBox(height: 12),
+      _card('التوصيل', Row(children: [
+        const Icon(Icons.location_on_outlined, size: 18, color: C.blue),
+        const SizedBox(width: 8),
+        Text(app.zone == null ? 'لسه مفيش منطقة مختارة' : app.zone!.name,
+            style: ts(13, FontWeight.w800, C.ink)),
+        const Spacer(),
+        Text(app.zone == null ? '—' : money(app.zoneFee),
+            style: ts(13, FontWeight.w800, app.zone == null ? C.red : C.blue)),
+      ])),
+      const SizedBox(height: 12),
       _card('الدفع', Text(app.payment == 'cash' ? 'الدفع عند الاستلام' : 'بطاقة / محفظة',
           style: ts(13, FontWeight.w700, C.ink))),
       const SizedBox(height: 12),
@@ -1430,6 +1543,25 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ]),
             )),
         const Divider(height: 20, color: C.line),
+        if (app.discount > 0)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(children: [
+              Text('خصم ${app.coupon}', style: ts(12, FontWeight.w600, C.grey)),
+              const Spacer(),
+              Text('-${money(app.discount)}', style: ts(12, FontWeight.w700, C.ink)),
+            ]),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(children: [
+            Text(app.zone == null ? 'التوصيل' : 'التوصيل — ${app.zone!.name}',
+                style: ts(12, FontWeight.w600, C.grey)),
+            const Spacer(),
+            Text(app.zone == null ? 'اختار منطقتك' : money(app.zoneFee),
+                style: ts(12, FontWeight.w700, app.zone == null ? C.red : C.ink)),
+          ]),
+        ),
         Row(children: [
           Text('الإجمالي', style: ts(14, FontWeight.w800, C.ink)),
           const Spacer(),

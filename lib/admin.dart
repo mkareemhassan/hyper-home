@@ -150,6 +150,22 @@ class ACoupon {
   });
 }
 
+/// منطقة توصيل وسعرها — بتتعدل من تاب «التوصيل» في الداشبورد.
+class AZone {
+  final String id;
+  String name;
+  int fee;
+  int sort;
+  bool active;
+  AZone({
+    this.id = '',
+    required this.name,
+    this.fee = 0,
+    this.sort = 0,
+    this.active = true,
+  });
+}
+
 /// حساب عميل مسجل من التطبيق (موبايل + اسم).
 class ACustomer {
   final String phone;
@@ -171,6 +187,7 @@ class AdminState extends ChangeNotifier {
   final List<ACourier> couriers = [];
   final List<ACustomer> customers = [];
   final List<ACoupon> coupons = [];
+  final List<AZone> zones = [];
   /// نسخة من طلبات الديمو، بتستخدم في نسخة المعاينة (DEMO_SALES) بس.
   List<AOrder> _seedOrders = const [];
 
@@ -329,6 +346,21 @@ class AdminState extends ChangeNotifier {
       for (final c in couriers) {
         c.orders = orders.where((o) => o.courier == c.name && _isToday(o)).length;
       }
+      // مناطق التوصيل
+      final zoneRows = (d['zones'] as List?) ?? const [];
+      zones
+        ..clear()
+        ..addAll(zoneRows.map((z) {
+          final m = z as Map<String, dynamic>;
+          return AZone(
+            id: (m['id'] ?? '').toString(),
+            name: (m['name'] ?? '').toString(),
+            fee: ((m['fee'] as num?) ?? 0).round(),
+            sort: ((m['sort_order'] as num?) ?? 0).toInt(),
+            active: m['active'] != false,
+          );
+        }));
+
       // الكوبونات
       final coups = await remote.adminCoupons();
       coupons
@@ -661,6 +693,32 @@ class AdminState extends ChangeNotifier {
 
   int countOf(String cat) => items.where((p) => p.cat == cat).length;
 
+  /// حفظ منطقة (جديدة أو تعديل سعرها). بيرجع نص الخطأ أو null.
+  Future<String?> saveZone(AZone z) async {
+    if (!live) return 'السيرفر مش راد، التعديل متوقف دلوقتي';
+    final name = z.name.trim();
+    if (name.isEmpty) return 'اكتب اسم المنطقة';
+    if (z.fee < 0) return 'السعر ماينفعش يكون أقل من صفر';
+    final row = <String, dynamic>{
+      'name': name,
+      'fee': z.fee,
+      'sort_order': z.sort,
+      'active': z.active,
+    };
+    final ok = await remote.saveZoneRow(id: z.id.isEmpty ? null : z.id, row: row);
+    if (!ok) return remote.adminWriteError();
+    await loadServer();
+    return null;
+  }
+
+  Future<void> deleteZone(AZone z) async {
+    if (!live || z.id.isEmpty) return;
+    zones.remove(z);
+    notifyListeners();
+    await remote.deleteZoneRow(z.id);
+    await loadServer();
+  }
+
   void toggleCourier(ACourier c, bool v) {
     if (!live) return;
     c.online = v;
@@ -850,8 +908,8 @@ class _AdminHomeState extends State<AdminHome> {
     _poll?.cancel();
     super.dispose();
   }
-  static const names = ['المبيعات', 'الطلبات', 'المنتجات', 'الأقسام', 'المناديب', 'العملاء', 'الكوبونات'];
-  static const icons = [Icons.insights_outlined, Icons.receipt_long_outlined, Icons.inventory_2_outlined, Icons.category_outlined, Icons.delivery_dining_outlined, Icons.people_outline, Icons.local_offer_outlined];
+  static const names = ['المبيعات', 'الطلبات', 'المنتجات', 'الأقسام', 'التوصيل', 'المناديب', 'العملاء', 'الكوبونات'];
+  static const icons = [Icons.insights_outlined, Icons.receipt_long_outlined, Icons.inventory_2_outlined, Icons.category_outlined, Icons.local_shipping_outlined, Icons.delivery_dining_outlined, Icons.people_outline, Icons.local_offer_outlined];
 
   @override
   Widget build(BuildContext context) {
@@ -934,10 +992,12 @@ class _AdminHomeState extends State<AdminHome> {
       case 3:
         return _catsPage();
       case 4:
-        return _couriersPage();
+        return _zonesPage();
       case 5:
-        return _customersPage();
+        return _couriersPage();
       case 6:
+        return _customersPage();
+      case 7:
         return _couponsPage();
       default:
         return _ordersPage();
@@ -2090,6 +2150,196 @@ class _AdminHomeState extends State<AdminHome> {
         ),
       ),
     ]);
+  }
+
+  // ---------------------------------- التوصيل ----------------------------------
+
+  Widget _zonesPage() {
+    final active = admin.zones.where((z) => z.active).length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _pageHead('التوصيل', '${admin.zones.length} منطقة · $active شغالة · السعر بيتحسب على الطلب',
+          action: 'منطقة جديدة', onAction: _zoneDialog),
+      const SizedBox(height: 16),
+      _panel(
+        title: 'مناطق التوصيل وسعرها',
+        child: admin.zones.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text('مفيش مناطق توصيل لسه. ضيف أول منطقة وسعرها.',
+                    style: ts(12, FontWeight.w600, C.grey)),
+              )
+            : _tableWrap([
+                _headRow(['المنطقة', 'سعر التوصيل', 'الحالة', 'إجراءات'], flexes: [32, 22, 18, 18]),
+                for (final z in admin.zones) _zoneRow(z),
+              ]),
+      ),
+      const SizedBox(height: 12),
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: C.soft, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
+        child: Row(children: [
+          const Icon(Icons.info_outline, size: 18, color: C.blue),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'العميل بيختار منطقته في السلة، وسعرها بيتضاف على إجمالي الطلب قبل ما يكمّل. '
+              'الطلب مايتعملش من غير ما يختار منطقة، والسعر بيتحسب على السيرفر من الجدول ده — مش من التطبيق.',
+              style: ts(11.5, FontWeight.w600, C.ink, h: 1.7),
+            ),
+          ),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _zoneRow(AZone z) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+      decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
+      child: Row(children: [
+        Expanded(flex: 32, child: Text(z.name, style: ts(12.5, FontWeight.w900, C.ink))),
+        Expanded(flex: 22, child: Text('${z.fee} ج.م', style: ts(12.5, FontWeight.w800, C.blue))),
+        Expanded(
+          flex: 18,
+          child: Text(z.active ? 'شغالة' : 'موقوفة',
+              style: ts(11, FontWeight.w800, z.active ? const Color(0xFF1E9E5A) : C.grey)),
+        ),
+        Expanded(
+          flex: 18,
+          child: Row(children: [
+            _iconBtn(Icons.edit_outlined, C.blue, () => _zoneDialog(z: z)),
+            const SizedBox(width: 8),
+            _iconBtn(Icons.delete_outline, C.red, () => _zoneDelete(z)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  /// تأكيد الحذف: المنطقة بتتشال من الاختيار للعملاء الجداد، والطلبات القديمة
+  /// بتفضل زي ما هي (اسمها وسعرها متسجلين على الطلب نفسه).
+  Future<void> _zoneDelete(AZone z) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('حذف منطقة ${z.name}؟', style: ts(15, FontWeight.w900, C.ink)),
+        content: Text('المنطقة هتتشال من السلة، ومحدش هيقدر يطلب عليها تاني. الطلبات القديمة مش هتتغير.',
+            style: ts(12, FontWeight.w600, C.grey, h: 1.7)),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text('إلغاء', style: ts(12.5, FontWeight.w700, C.grey))),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text('احذف', style: ts(12.5, FontWeight.w800, C.red))),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await admin.deleteZone(z);
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _zoneDialog({AZone? z}) async {
+    final isNew = z == null;
+    final name = TextEditingController(text: z?.name ?? '');
+    final fee = TextEditingController(text: z == null ? '' : '${z.fee}');
+    var active = z?.active ?? true;
+    var saving = false;
+    String? err;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          child: Container(
+            width: 420,
+            padding: const EdgeInsets.all(20),
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(isNew ? 'منطقة توصيل جديدة' : 'تعديل ${z.name}', style: ts(16, FontWeight.w900, C.ink)),
+                const SizedBox(height: 4),
+                Text('الاسم زي ما العميل هيشوفه في السلة، والسعر بالجنيه.',
+                    style: ts(11, FontWeight.w600, C.grey)),
+                const SizedBox(height: 16),
+                _formField('اسم المنطقة', name, hint: 'مثال: ببا'),
+                const SizedBox(height: 12),
+                _formField('سعر التوصيل (ج.م)', fee, number: true, hint: 'مثال: 15'),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Transform.scale(scale: 0.8, child: Switch(value: active, onChanged: (v) => setLocal(() => active = v))),
+                  Text(active ? 'شغالة — بتظهر للعملاء' : 'موقوفة — مش بتظهر',
+                      style: ts(11.5, FontWeight.w700, active ? const Color(0xFF1E9E5A) : C.grey)),
+                ]),
+                if (err != null) ...[
+                  const SizedBox(height: 8),
+                  Text(err!, style: ts(11, FontWeight.w700, C.red)),
+                ],
+                const SizedBox(height: 18),
+                Row(children: [
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: saving
+                          ? null
+                          : () async {
+                              final n = name.text.trim();
+                              final f = int.tryParse(fee.text.trim().replaceAll(',', ''));
+                              if (n.isEmpty) {
+                                setLocal(() => err = 'اكتب اسم المنطقة');
+                                return;
+                              }
+                              if (f == null || f < 0) {
+                                setLocal(() => err = 'اكتب سعر صحيح (رقم من صفر وطالع)');
+                                return;
+                              }
+                              setLocal(() {
+                                saving = true;
+                                err = null;
+                              });
+                              final e = await admin.saveZone(AZone(
+                                id: z?.id ?? '',
+                                name: n,
+                                fee: f,
+                                sort: z?.sort ?? (admin.zones.length + 1),
+                                active: active,
+                              ));
+                              if (!ctx.mounted) return;
+                              setLocal(() => saving = false);
+                              if (e != null) {
+                                setLocal(() => err = e);
+                                return;
+                              }
+                              Navigator.of(ctx).pop();
+                              if (mounted) setState(() {});
+                            },
+                      child: Container(
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: saving ? C.grey : C.blue,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: Center(
+                          child: Text(saving ? 'بيتحفظ...' : (isNew ? 'إضافة المنطقة' : 'حفظ التعديل'),
+                              style: ts(13, FontWeight.w800, Colors.white)),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  GestureDetector(
+                    onTap: () => Navigator.of(ctx).pop(),
+                    child: Container(
+                      height: 44,
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      decoration: BoxDecoration(color: C.bg, borderRadius: BorderRadius.circular(11), border: Border.all(color: C.line)),
+                      child: Center(child: Text('إلغاء', style: ts(13, FontWeight.w700, C.grey))),
+                    ),
+                  ),
+                ]),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   // ---------------------------------- الأقسام ----------------------------------

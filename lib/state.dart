@@ -50,6 +50,15 @@ class AppState extends ChangeNotifier {
   String coupon = '';
   int discount = 0;
 
+  /// مناطق التوصيل وأسعارها من السيرفر. السعر بيتحسب من هنا للعرض بس،
+  /// والرقم اللي بيتحفظ هو اللي السيرفر بيحسبه بنفسه من نفس الجدول.
+  final List<Zone> zones = [];
+  /// المنطقة اللي العميل اختارها في السلة.
+  Zone? zone;
+
+  int get zoneFee => zone?.fee ?? 0;
+  bool get hasZone => zone != null;
+
   /// تحديث الشاشات لما البيانات تتغير من بره (مثلاً من السيرفر).
   void refresh() => notifyListeners();
 
@@ -61,13 +70,31 @@ class AppState extends ChangeNotifier {
 
   int get count => cart.values.fold(0, (a, l) => a + l.qty);
   int get subtotal => cart.values.fold(0, (a, l) => a + l.p.price * l.qty);
-  int get total => (subtotal - discount).clamp(0, 1 << 30);
+  int get total => (subtotal - discount + zoneFee).clamp(0, 1 << 30);
   List<CartLine> get lines => cart.values.toList();
 
   int qtyOf(String id) => cart[id]?.qty ?? 0;
 
   void setLocation(GeoPoint p) {
     location = p;
+    notifyListeners();
+  }
+
+  /// بتتنادى لما الكتالوج يحمّل من السيرفر. لو المنطقة المختارة اتغير سعرها
+  /// أو اتشالت من الداشبورد، الاختيار بيتصلّح على الجديد.
+  void setZones(List<Zone> list) {
+    zones
+      ..clear()
+      ..addAll(list);
+    if (zone != null) {
+      final match = zones.where((z) => z.name == zone!.name).toList();
+      zone = match.isEmpty ? null : match.first;
+    }
+    notifyListeners();
+  }
+
+  void setZone(Zone? z) {
+    zone = z;
     notifyListeners();
   }
 
@@ -371,7 +398,8 @@ class AppState extends ChangeNotifier {
         phone: customerPhone ?? phone,
         address: address,
         couponCode: usedCoupon,
-        discount: usedDiscount);
+        discount: usedDiscount,
+        zone: zone?.name);
     o.savedToServer = saved != null;
     o.claimKey = remote.lastClaimKey;
     // بنعرض للعميل نفس الرقم اللي على السيرفر، مش رقم محلي ممكن يتصادم معاه.

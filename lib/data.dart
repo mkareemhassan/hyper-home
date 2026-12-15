@@ -82,6 +82,16 @@ class Cat {
   const Cat(this.name, this.img);
 }
 
+/// منطقة توصيل وسعرها. الأسعار بتيجي من قاعدة البيانات وبس، والسلة
+/// بتعرضها للعميل — مفيش سعر مكتوب جوه التطبيق.
+class Zone {
+  final String id;
+  final String name;
+  final int fee;
+  final int sort;
+  const Zone(this.id, this.name, this.fee, {this.sort = 0});
+}
+
 const catsSeed = <Cat>[
   Cat('خضار وفاكهة', 'assets/products/tomato.jpg'),
   Cat('ألبان ومنتجاتها', 'assets/products/milk.jpg'),
