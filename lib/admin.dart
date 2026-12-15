@@ -592,7 +592,18 @@ class AdminState extends ChangeNotifier {
   List<AOrder> courierOrders(ACourier c) => orders.where((o) => o.courier == c.name).toList();
 
   int courierOpen(ACourier c) => courierOrders(c).where((o) => o.status != 'تم التسليم').length;
-
+  Future<CourierDeleteResult> deleteCourier(ACourier c) async {
+        if (!live || c.id.isEmpty) {
+                return const CourierDeleteResult(CourierDeleteStatus.failed, error: 'السيرفر مش متاح لحذف المندوب.');
+        }
+        final result = await remote.deleteCourierRow(c.id);
+        if (result.status == CourierDeleteStatus.deleted) {
+                couriers.removeWhere((item) => item.id == c.id);
+                notifyListeners();
+        }
+        return result;
+  }
+  
   Future<bool> setCourierPassword(ACourier c, String pass) async {
     if (!live || c.id.isEmpty) return false;
     return remote.setCourierPassword(c.id, pass);
@@ -932,7 +943,7 @@ class AdminHome extends StatefulWidget {
 
 class _AdminHomeState extends State<AdminHome> {
   int section = 0;
-
+  final Set<String> _deletingCouriers = {};
   /// تحديث تلقائي كل ١٥ ثانية: الطلب الجديد يظهر لصاحب المتجر من غير ما يعمل ريفريش.
   Timer? _poll;
 
@@ -2913,6 +2924,20 @@ class _AdminHomeState extends State<AdminHome> {
               child: Text('كلمة السر', style: ts(10.5, FontWeight.w800, C.blue)),
             ),
           ),
+       
+        if (admin.live && c.id.isNotEmpty) ...[
+          const SizedBox(width: 7),
+          if (_deletingCouriers.contains(c.id))
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: C.red.withOpacity(0.09), borderRadius: BorderRadius.circular(9)),
+            child: const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: C.red)),
+            )
+          else
+          _iconBtn(Icons.delete_outline, C.red, () => _deleteCourier(c)),
+          ],
         ]),
         const SizedBox(height: 6),
         Text(
@@ -2924,7 +2949,46 @@ class _AdminHomeState extends State<AdminHome> {
       ]),
     );
   }
+Future<void> _deleteCourier(ACourier c) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: Text('حذف المندوب ${c.name}؟', style: ts(15, FontWeight.w900, C.ink)),
+      content: Text('هيتم حذف حساب المندوب من لوحة التحكم. لو عليه طلبات مفتوحة لازم تسلّمها أو تقفلها الأول.',
+                    style: ts(12, FontWeight.w600, C.grey, h: 1.7)),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text('إلغاء', style: ts(12.5, FontWeight.w700, C.grey))),
+        TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text('احذف', style: ts(12.5, FontWeight.w800, C.red))),
+        ],
+      ),
+    );
+  if (confirmed != true || !mounted || _deletingCouriers.contains(c.id)) return;
 
+  setState(() => _deletingCouriers.add(c.id));
+  final result = await admin.deleteCourier(c);
+  if (!mounted) return;
+  setState(() => _deletingCouriers.remove(c.id));
+
+  final String message;
+  final bool ok;
+  if (result.status == CourierDeleteStatus.deleted) {
+    message = 'اتمسح المندوب «${c.name}»';
+    ok = true;
+  } else if (result.status == CourierDeleteStatus.hasOpenOrders) {
+    message = 'مش ممكن تمسح ${c.name}، لسه عليه طلبات مفتوحة. سلّم الطلبات أو اقفلها الأول.';
+    ok = false;
+  } else {
+    message = result.error ?? remote.adminWriteError();
+    ok = false;
+  }
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    content: Text(message, style: ts(12, FontWeight.w700, Colors.white)),
+    backgroundColor: ok ? const Color(0xFF1FA463) : C.red,
+    behavior: SnackBarBehavior.floating,
+    ));
+}
+  
   Future<void> _passwordDialog(ACourier c) async {
     final pass = TextEditingController();
     await showDialog<void>(
