@@ -103,6 +103,14 @@ Map<String, String> get _headers => {
       'Accept': 'application/json',
     };
 
+enum CourierDeleteStatus { deleted, hasOpenOrders, failed }
+
+class CourierDeleteResult {
+  const CourierDeleteResult(this.status, {this.error});
+  final CourierDeleteStatus status;
+  final String? error;
+}
+
 class Remote {
   /// هل البيانات المعروضة حالياً جاية من السيرفر فعلاً؟
   bool live = false;
@@ -511,6 +519,56 @@ class Remote {
   Future<bool> saveCourierRow({String? id, required Map<String, dynamic> row}) async {
     if (id == null || id.isEmpty) return _write('couriers', body: row);
     return _write('couriers?id=eq.$id', method: 'PATCH', body: row);
+  }
+
+  /// يمسح المندوب بعد التأكد من السيرفر إن مفيش طلب مفتوح مسند له.
+  /// مش بنعتمد على قايمة الطلبات المحمّلة في الداشبورد لأنها محدودة بآخر ١٠٠ طلب.
+  Future<CourierDeleteResult> deleteCourierRow(String id) async {
+    CourierDeleteResult fail(String error) {
+      lastError = error;
+      final message = error == 'session_expired'
+          ? 'انتهت جلسة الدخول. اعمل خروج وادخل تاني وبعدها جرّب الحذف.'
+          : error.isEmpty
+              ? 'مقدرتش أمسح المندوب من السيرفر، جرب تاني.'
+              : 'السيرفر رفض حذف المندوب: $error';
+      return CourierDeleteResult(CourierDeleteStatus.failed, error: message);
+    }
+
+    if (id.isEmpty) return fail('no_row');
+    try {
+      if (!await ensureAdminSession()) return fail('session_expired');
+      final ordersUri = Uri.parse('$supaUrl/rest/v1/orders').replace(queryParameters: {
+        'select': 'id',
+        'courier_id': 'eq.$id',
+        'status': 'not.in.(delivered,cancelled)',
+        'limit': '1',
+      });
+      final ordersRes = await http.get(ordersUri, headers: _headers).timeout(_timeout);
+      if (ordersRes.statusCode != 200) {
+        return fail('courier orders ${ordersRes.statusCode} ${utf8.decode(ordersRes.bodyBytes)}');
+      }
+      final openOrders = jsonDecode(utf8.decode(ordersRes.bodyBytes));
+      if (openOrders is! List) return fail('courier orders invalid response');
+      if (openOrders.isNotEmpty) {
+        return const CourierDeleteResult(CourierDeleteStatus.hasOpenOrders);
+      }
+
+      final deleteUri = Uri.parse('$supaUrl/rest/v1/couriers').replace(queryParameters: {
+        'id': 'eq.$id',
+      });
+      final deleteRes = await http.delete(deleteUri, headers: {
+        ..._headers,
+        'Prefer': 'return=representation',
+      }).timeout(_timeout);
+      if (deleteRes.statusCode >= 300) {
+        return fail('couriers ${deleteRes.statusCode} ${utf8.decode(deleteRes.bodyBytes)}');
+      }
+      final deleted = jsonDecode(utf8.decode(deleteRes.bodyBytes));
+      if (deleted is! List || deleted.isEmpty) return fail('no_row');
+      return const CourierDeleteResult(CourierDeleteStatus.deleted);
+    } catch (e) {
+      return fail(e.toString());
+    }
   }
 
   /// بينادي دالة على السيرفر (RPC). بيرجع الناتج أو null لو فشل.
