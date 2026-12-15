@@ -36,6 +36,8 @@ class AProduct {
   int price;
   int? oldPrice;
   bool stock;
+  String description;
+  bool isActive;
 
   /// الـ uuid بتاع الصف في جدول `products`. ده المفتاح اللي بنعدّل ونمسح بيه،
   /// لأن المنتج اللي بيتضاف من الداشبورد مالوش `code`.
@@ -49,6 +51,8 @@ class AProduct {
     required this.price,
     this.oldPrice,
     this.stock = true,
+    this.description = '',
+    this.isActive = true,
     this.rowId,
   });
 
@@ -96,6 +100,11 @@ class AOrder {
   final int items;
   String status;
   String? courier;
+  /// اسم منطقة التوصيل اللي اتسجلت على الطلب. فاضي لو الطلب جاله من نسخة
+  /// قديمة من التطبيق مش بتختار منطقة، أو لو العميل اختار منطقة واتشالت.
+  final String? zone;
+  /// سعر التوصيل اللي اتسجل على الطلب فعلاً.
+  final int deliveryFee;
   /// وقت الطلب الحقيقي من السيرفر، بيتستخدم في عمود "آخر طلب" في شاشة العملاء.
   final DateTime? at;
   /// أصناف الطلب — منها بتحسب شاشة المبيعات الأكثر مبيعًا.
@@ -109,6 +118,8 @@ class AOrder {
     required this.items,
     required this.status,
     this.courier,
+    this.zone,
+    this.deliveryFee = 0,
     this.at,
     this.lines = const [],
   });
@@ -289,7 +300,11 @@ class AdminState extends ChangeNotifier {
 
       categories
         ..clear()
-        ..addAll(catRows.map((c) => Cat((c['name'] ?? '').toString(), (c['image'] ?? '').toString())));
+        ..addAll(catRows.map((c) => Cat(
+              (c['name'] ?? '').toString(),
+              (c['image'] ?? '').toString(),
+              id: (c['id'] ?? '').toString(),
+            )));
 
       items.clear();
       for (final p in proRows) {
@@ -304,6 +319,8 @@ class AdminState extends ChangeNotifier {
           price: ((p['price'] as num?) ?? 0).round(),
           oldPrice: (p['old_price'] as num?)?.round(),
           stock: ((p['stock'] as num?) ?? 0) > 0,
+          description: (p['description'] ?? '').toString(),
+          isActive: p['is_active'] == true,
         ));
       }
 
@@ -343,6 +360,8 @@ class AdminState extends ChangeNotifier {
           items: count,
           status: _arFromDb((o['status'] ?? '').toString()),
           courier: o['couriers'] is Map ? ((o['couriers'] as Map)['name'] ?? '').toString() : null,
+          zone: (o['delivery_zone'] ?? '').toString(),
+          deliveryFee: ((o['delivery_fee'] as num?) ?? 0).round(),
           at: created,
           lines: lines,
         ));
@@ -559,11 +578,28 @@ class AdminState extends ChangeNotifier {
   /// وأي تغيير فيها بيضيع، فبنمنعه بدل ما اللي شغال عليها يفتكر إنه عدل حاجة حقيقية.
   bool get canEdit => live;
 
+  /// التوصيل مش محسوب على الطلب؟ بيحصل لما الطلب ييجي من نسخة قديمة من
+  /// التطبيق مش بتبعت منطقة، أو لما المنطقة اللي اتسجلت سعرها في الإعدادات
+  /// أكبر من صفر والطلب اتكتب بتوصيل صفر. المنطقة اللي سعرها صفر فعلاً في
+  /// الإعدادات مش بتتعلم كإنها ناقصة.
+  bool feeMissing(AOrder o) {
+    final z = (o.zone ?? '').trim();
+    if (z.isEmpty) return true;
+    if (o.deliveryFee > 0) return false;
+    final cfg = zones.where((e) => e.name == z).toList();
+    return cfg.isEmpty || cfg.first.fee > 0;
+  }
+
+  /// عدد الطلبات اللي التوصيل مش محسوب عليها.
+  int get missingFeeCount => orders.where(feeMissing).length;
+
   void setStatus(AOrder o, String s) {
     if (!live) return;
     o.status = s;
+    // ordersApi هو اللي بيكتب على السيرفر (وبيحفظ نسخة محلية كمان)، فمفيش
+    // داعي ننادي remote.setStatus تاني: قبل كده كان التغيير الواحد بيتكتب
+    // مرتين، وكل كتابة بتسجل سطرين في سجل الحالات.
     ordersApi.setStatus(o.no, s);
-    remote.setStatus(o.no, s);
     notifyListeners();
   }
 
@@ -662,15 +698,26 @@ class AdminState extends ChangeNotifier {
       notifyListeners();
       return null;
     }
+    String? categoryId;
+    for (final category in categories) {
+      if (category.name == p.cat) {
+        categoryId = category.id;
+        break;
+      }
+    }
+    if (categoryId == null || categoryId.isEmpty) {
+      return 'اختار قسم موجود قبل ما تحفظ المنتج';
+    }
     final row = <String, dynamic>{
       'name': p.name,
+      'category_id': categoryId,
       'price': p.price,
       'old_price': p.oldPrice,
       'unit': p.unit,
-      'description': '',
+      'description': p.description,
       'image': p.img,
       'stock': p.stock ? 25 : 0,
-      'is_active': true,
+      'is_active': p.isActive,
     };
     if (isNew) row['code'] = newProductCode();
     final ok = await remote.saveProductRow(
@@ -732,9 +779,9 @@ class AdminState extends ChangeNotifier {
   /// تقول لصاحب المتجر لو الحفظ فشل بدل ما القسم يختفي بعد التحديث.
   Future<bool> addCategory(String name, String img) async {
     if (!live) return false;
-    final ok = await remote.addCategoryRow(name, img);
-    if (!ok) return false;
-    categories.add(Cat(name, img));
+    final id = await remote.addCategoryRow(name, img);
+    if (id == null) return false;
+    categories.add(Cat(name, img, id: id));
     notifyListeners();
     return true;
   }
@@ -1389,6 +1436,8 @@ class _AdminHomeState extends State<AdminHome> {
         _stat('طلبات النهاردة', '${admin.todayOrders}', C.blue, Icons.receipt_long_outlined),
         _stat('إيراد النهاردة', money(admin.todayRevenue), const Color(0xFF1E9E5A), Icons.payments_outlined),
         _stat('طلبات لسه شغالة', '${admin.openOrders}', const Color(0xFFB8791A), Icons.local_shipping_outlined),
+        if (admin.missingFeeCount > 0)
+          _stat('توصيل غير محسوب', '${admin.missingFeeCount}', C.red, Icons.error_outline),
       ]),
       const SizedBox(height: 16),
       _panel(
@@ -1417,7 +1466,10 @@ class _AdminHomeState extends State<AdminHome> {
           flex: 18,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(o.customer, style: ts(12.5, FontWeight.w700, C.ink)),
-            Text('${o.items} أصناف · ${o.phone}', style: ts(10.5, FontWeight.w500, C.grey)),
+            Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text('${o.items} أصناف · ${o.phone}', style: ts(10.5, FontWeight.w500, C.grey)),
+              if (admin.feeMissing(o)) _feeWarn(),
+            ]),
           ]),
         ),
         Expanded(flex: 12, child: Text(o.time, style: ts(11.5, FontWeight.w600, C.grey))),
@@ -1485,6 +1537,13 @@ class _AdminHomeState extends State<AdminHome> {
                 Text('${o.customer} · ${o.phone}', style: ts(12.5, FontWeight.w600, C.grey)),
                 const SizedBox(height: 4),
                 Text('${o.items} أصناف · ${money(o.total)} · ${o.time}', style: ts(12, FontWeight.w600, C.grey)),
+                if (admin.feeMissing(o)) ...[
+                  const SizedBox(height: 10),
+                  _feeWarn(big: true),
+                  const SizedBox(height: 6),
+                  Text('الطلب ده اتسجل من غير سعر توصيل، فمتحصّلش من العميل. حصّله بنفسك أو ضيفه على الفاتورة.',
+                      style: ts(11, FontWeight.w600, C.grey)),
+                ],
                 const SizedBox(height: 14),
                 Text('المندوب', style: ts(12.5, FontWeight.w800, C.ink)),
                 const SizedBox(height: 8),
@@ -1544,6 +1603,23 @@ class _AdminHomeState extends State<AdminHome> {
           ],
         ),
       ),
+    );
+  }
+
+  /// علامة حمرا واضحة على أي طلب التوصيل مش محسوب عليه.
+  Widget _feeWarn({bool big = false}) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: big ? 10 : 7, vertical: big ? 6 : 3),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFDECEC),
+        borderRadius: BorderRadius.circular(big ? 9 : 7),
+        border: Border.all(color: const Color(0xFFF3C2C2)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.error_outline, size: big ? 14 : 11, color: C.red),
+        const SizedBox(width: 4),
+        Text('توصيل غير محسوب', style: ts(big ? 11.5 : 9.5, FontWeight.w800, C.red)),
+      ]),
     );
   }
 
