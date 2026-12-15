@@ -285,25 +285,15 @@ class Remote {
     return out;
   }
 
+  /// تغيير حالة طلب من لوحة التحكم. السجل بيتكتب مرة واحدة جوّه الدالة
+  /// admin_set_order_status على السيرفر، فمفيش كتابة تانية من هنا: قبل كده
+  /// كان كل تغيير بيتسجل مرتين بنفس الثانية.
   Future<void> setStatus(int no, String status) async {
+    final en = enStatus(status);
+    // حالة مش معروفة؟ مش بنكتب حاجة خالص بدل ما نكتب حالة غلط.
+    if (en == null) return;
     try {
-      await rpc('admin_set_order_status', {'p_order': 'HH-$no', 'p_status': enStatus(status)});
-      final rows = await http
-          .get(Uri.parse('$supaUrl/rest/v1/orders?select=id&order_number=eq.HH-$no'), headers: _headers)
-          .timeout(_timeout);
-      if (rows.statusCode == 200) {
-        final list = jsonDecode(utf8.decode(rows.bodyBytes)) as List;
-        if (list.isNotEmpty) {
-          final id = (list.first as Map<String, dynamic>)['id'];
-          await http
-              .post(Uri.parse('$supaUrl/rest/v1/order_status_history'),
-                  headers: {..._headers, 'Prefer': 'return=minimal'},
-                  body: jsonEncode([
-                    {'order_id': id, 'status': enStatus(status), 'note': 'تحديث من لوحة التحكم'}
-                  ]))
-              .timeout(_timeout);
-        }
-      }
+      await rpc('admin_set_order_status', {'p_order': 'HH-$no', 'p_status': en});
     } catch (_) {}
   }
 
@@ -331,7 +321,7 @@ class Remote {
           .timeout(_timeout);
       final ordRes = await http
           .get(
-              Uri.parse('$supaUrl/rest/v1/orders?select=order_number,customer_name,customer_phone,address,created_at,total,status,couriers(name),order_items(quantity,product_name,unit_price)&order=created_at.desc&limit=100'),
+              Uri.parse('$supaUrl/rest/v1/orders?select=order_number,customer_name,customer_phone,address,created_at,total,status,delivery_zone,delivery_fee,couriers(name),order_items(quantity,product_name,unit_price)&order=created_at.desc&limit=100'),
               headers: _headers)
           .timeout(_timeout);
       if (catRes.statusCode != 200 || proRes.statusCode != 200 || ordRes.statusCode != 200) {
@@ -848,12 +838,34 @@ class Remote {
     }
   }
 
-  static String enStatus(String s) {
-    if (s.contains('تم التوصيل')) return 'delivered';
-    if (s.contains('ملغي')) return 'cancelled';
-    if (s.contains('الطريق') || s.contains('قيد التوصيل')) return 'on_the_way';
-    if (s.contains('تحضير')) return 'preparing';
-    return 'pending';
+  /// ترجمة حالة اللوحة (عربي) لحالة قاعدة البيانات (إنجليزي).
+  ///
+  /// بترجع null لو النص مش معروف، ومحدش يكتب حاجة ساعتها. قبل كده كانت
+  /// بترجع 'pending' لأي نص مش معروف، وأسماء الحالات في اللوحة نفسها
+  /// ('تم التسليم' و'مع المندوب') مكانتش معروفة هنا، فضغط أي واحدة منهم
+  /// كان بيرجّع الطلب لـ«جديد» على السيرفر.
+  static String? enStatus(String s) {
+    switch (s.trim()) {
+      case 'جديد':
+        return 'pending';
+      case 'جاري التحضير':
+        return 'preparing';
+      case 'مع المندوب':
+        return 'on_the_way';
+      case 'في الطريق':
+        return 'on_the_way';
+      case 'تم التسليم':
+        return 'delivered';
+      case 'ملغي':
+        return 'cancelled';
+      // أسماء قديمة لسه ظاهرة في طلبات من نسخ أقدم
+      case 'قيد التوصيل':
+        return 'on_the_way';
+      case 'تم التوصيل':
+        return 'delivered';
+      default:
+        return null;
+    }
   }
 }
 
