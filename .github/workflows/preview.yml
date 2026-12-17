@@ -54,7 +54,13 @@ jobs:
 
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - run: flutter build web --release --base-href "/hyper-home-preview/" --dart-define=APP_VERSION_CODE=$APP_VERSION_CODE --dart-define=APP_VERSION_NAME=$APP_VERSION_NAME
+      - run: flutter build web --release -t lib/main_store.dart --base-href "/hyper-home-preview/" --dart-define=APP_VERSION_CODE=$APP_VERSION_CODE --dart-define=APP_VERSION_NAME=$APP_VERSION_NAME
+      - run: flutter build web --release -t lib/main_admin.dart --base-href "/hyper-home-preview/admin/" --output build/web-admin --dart-define=APP_VERSION_CODE=$APP_VERSION_CODE --dart-define=APP_VERSION_NAME=$APP_VERSION_NAME
+      - name: Put the dashboard build under /admin/
+        run: |
+          mkdir -p build/web/admin
+          cp -r build/web-admin/. build/web/admin/
+          cp app-version.json build/web/admin/app-version.json
       - run: flutter build apk --release --dart-define=APP_VERSION_CODE=$APP_VERSION_CODE --dart-define=APP_VERSION_NAME=$APP_VERSION_NAME
       - name: Copy version file and APK into web build
         run: |

@@ -18,7 +18,7 @@ class C {
 
 /// كل صور المنتجات واللوجو في مكان واحد — تبديل الصور بيحصل هنا وبس.
 class Img {
-  static const logo = 'assets/logo.png';
+  static const logo = 'assets/logo.webp';
   static String p(String name) => 'assets/products/$name.jpg';
 }
 
