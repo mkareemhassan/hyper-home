@@ -4,6 +4,7 @@ Allow: /
 
 # لوحة التحكم مسار جوّه نفس الصفحة (#/admin). الجزء اللي بعد # مابيوصلش للسيرفر
 # فمستحيل يتقفل من robots.txt. اللي بيتقفل هنا هو نفس الصفحة لو اتفتحت بالـ query:
+Disallow: /admin/
 Disallow: /*?app=admin
 
 Sitemap: https://hyperhome-eg.com/sitemap.xml
