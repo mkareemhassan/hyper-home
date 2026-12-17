@@ -4,6 +4,19 @@
     html,body{margin:0;padding:0;background:#0a1330;color-scheme:dark}
     #hh-static{min-height:100vh;min-height:100dvh}
   </style>
+
+  <!-- لوحة التحكم بقت على /admin/ (بناء لوحده، من غير كود المتجر).
+       اللينك القديم بتاعها (#/admin أو ?app=admin) بيتحوّل لها هنا قبل ما
+       أي حاجة تتحمّل، فاللينكات والمحفوظات القديمة بتفضل شغالة زي ما هي. -->
+  <script>
+    (function () {
+      var q = location.search.toLowerCase();
+      var h = location.hash.toLowerCase();
+      if (h.indexOf('admin') >= 0 || q.indexOf('app=admin') >= 0) {
+        location.replace('/admin/');
+      }
+    })();
+  </script>
   <link rel="preload" href="fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <!-- بيانات منظمة للمتجر. مفيش عنوان ولا تليفون ولا مواعيد لأن مفيش معلومة مؤكدة عنهم. -->

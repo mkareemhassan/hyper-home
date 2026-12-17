@@ -270,7 +270,7 @@ class _DesktopSiteState extends State<DesktopSite> {
         aspectRatio: 1600 / 600,
         child: Stack(children: [
           Positioned.fill(
-            child: Image.asset('assets/banner_final_v2.jpg', fit: BoxFit.cover, alignment: Alignment.center),
+            child: Image.asset('assets/banner_final_v2.webp', fit: BoxFit.cover, alignment: Alignment.center),
           ),
         ]),
       ),

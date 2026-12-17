@@ -192,7 +192,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return AspectRatio(
       aspectRatio: 1600 / 600,
       child: Image.asset(
-        'assets/banner_final_v2.jpg',
+        'assets/banner_final_v2.webp',
         width: double.infinity,
         fit: BoxFit.cover,
         alignment: Alignment.center,

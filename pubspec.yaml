@@ -20,16 +20,11 @@ dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/logo.png
-    - assets/banner_cart2.jpg
-    - assets/banner_karim.jpg
-    - assets/banner_cart3.jpg
-    - assets/banner_cart4.jpg
-    - assets/banner_final.jpg
-    - assets/banner_final_v2.jpg
-    - assets/logo_cart.png
-    - assets/logo_word.png
-    - assets/logo_bar.png
+    # اللي المتجر بيستخدمه فعلاً بس. الصور القديمة (banner_cart*,
+    # logo_cart/logo_word/logo_bar, banner_karim, banner_final) مفيش كود
+    # بيقراها، وكانت بتتحمّل جوه الباندل من غير فايدة.
+    - assets/logo.webp
+    - assets/banner_final_v2.webp
     - assets/products/
   fonts:
     - family: Cairo

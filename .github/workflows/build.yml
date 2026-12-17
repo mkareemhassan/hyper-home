@@ -227,7 +227,25 @@ jobs:
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter build apk --release --dart-define=APP_VERSION_CODE=$APP_VERSION_CODE --dart-define=APP_VERSION_NAME=$APP_VERSION_NAME
       - run: flutter build apk --release --split-per-abi --dart-define=APP_VERSION_CODE=$APP_VERSION_CODE --dart-define=APP_VERSION_NAME=$APP_VERSION_NAME
-      - run: flutter build web --release --base-href "/" --dart-define=APP_VERSION_CODE=$APP_VERSION_CODE --dart-define=APP_VERSION_NAME=$APP_VERSION_NAME
+      - run: flutter build web --release -t lib/main_store.dart --base-href "/" --dart-define=APP_VERSION_CODE=$APP_VERSION_CODE --dart-define=APP_VERSION_NAME=$APP_VERSION_NAME
+      # لوحة التحكم بقت بناء لوحدها على /admin/: من غير كود المتجر خالص.
+      - run: flutter build web --release -t lib/main_admin.dart --base-href "/admin/" --output build/web-admin --dart-define=APP_VERSION_CODE=$APP_VERSION_CODE --dart-define=APP_VERSION_NAME=$APP_VERSION_NAME
+      - name: Put the dashboard build under /admin/
+        run: |
+          mkdir -p build/web/admin
+          cp -r build/web-admin/. build/web/admin/
+          cp app-version.json build/web/admin/app-version.json
+          python3 - <<'PYADMIN'
+          p = 'build/web/admin/index.html'
+          s = open(p, encoding='utf-8').read()
+          s = s.replace('<title>hyper_home</title>', '<title>\u0644\u0648\u062d\u0629 \u062a\u062d\u0643\u0645 \u0647\u0627\u064a\u0628\u0631 \u0647\u0648\u0645</title>')
+          if 'noindex' not in s:
+              s = s.replace('</head>', '  <meta name="robots" content="noindex,nofollow">\n</head>')
+          open(p, 'w', encoding='utf-8').write(s)
+          print('admin index patched:', 'noindex' in s)
+          PYADMIN
+          du -sh build/web/admin
+
       - name: Copy share image, version file and APK into web build
         run: |
           cp seo/share.jpg build/web/share.jpg
@@ -241,7 +259,6 @@ jobs:
           cp seo/sitemap.xml build/web/sitemap.xml
           mkdir -p build/web/fonts
           cp seo/fonts/*.woff2 build/web/fonts/
-          cp seo/banner-bg.jpg build/web/banner-bg.jpg
           python3 - <<'PYSEO'
           import os
           p = 'build/web/index.html'
