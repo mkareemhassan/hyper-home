@@ -5,6 +5,9 @@ name: AAB build (Play upload)
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   bundle:
     runs-on: ubuntu-latest
@@ -137,3 +140,22 @@ jobs:
           name: hyper-home-aab
           path: build/app/outputs/bundle/release/app-release.aab
           retention-days: 7
+
+      - name: Show the release signing certificate
+        run: keytool -printcert -jarfile build/app/outputs/bundle/release/app-release.aab | sed -n '1,12p'
+
+      - name: Build the matching APK
+        run: flutter build apk --release --dart-define=APP_VERSION_CODE=$APP_VERSION_CODE --dart-define=APP_VERSION_NAME=$APP_VERSION_NAME
+
+      - name: Publish the GitHub release (AAB + APK)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          name="hyper-home-${APP_VERSION_NAME}-${APP_VERSION_CODE}"
+          cp build/app/outputs/bundle/release/app-release.aab "$name.aab"
+          cp build/app/outputs/flutter-apk/app-release.apk "$name.apk"
+          ls -l "$name.aab" "$name.apk"
+          gh release create "aab-${APP_VERSION_NAME}" "$name.aab" "$name.apk" \
+            --title "Hyper Home ${APP_VERSION_NAME} (versionCode ${APP_VERSION_CODE})" \
+            --notes "Android App Bundle for Google Play, plus the matching signed APK. Built from ${GITHUB_SHA}."
