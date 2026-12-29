@@ -6,6 +6,9 @@ name: Update prompt screenshots (Play vs APK)
 # بيصوّرهم، وبيحط الصور في فرع shots.
 on:
   workflow_dispatch:
+  # مؤقت: الفرع ده بيتشغّل عليه البناء وقت المراجعة.
+  push:
+    branches: [play-fixes]
 
 permissions:
   contents: write
