@@ -1,0 +1,65 @@
+name: Update prompt screenshots (Play vs APK)
+
+# لقطات شاشة لرسالة التحديث في النسختين: نسخة جوجل بلاي (بتفتح صفحة بلاي)
+# ونسخة الـ APK المباشر (بتنزّل الـ APK زي ما هي).
+# Manual only. مش بينشر أي حاجة على الموقع ولا على بلاي: بيبني نسختين ويب،
+# بيصوّرهم، وبيحط الصور في فرع shots.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Create web scaffold
+        run: |
+          flutter create --org com.hyperhome --project-name hyper_home --platforms web scaffold_tmp
+          cp -r scaffold_tmp/web ./web
+          rm -rf scaffold_tmp
+
+      - run: flutter pub get
+
+      - name: Build the two variants
+        run: |
+          set -e
+          # رقم إصدار أقل من اللي في app-version.json عشان رسالة التحديث تظهر في اللقطتين
+          flutter build web --release -t lib/main_store.dart \
+            --dart-define=APP_VERSION_CODE=11100 --dart-define=APP_VERSION_NAME=1.11.12 \
+            --dart-define=PLAY_BUILD=true
+          mkdir -p site/play && cp -r build/web/. site/play/ && cp app-version.json site/play/app-version.json
+
+          flutter build web --release -t lib/main_store.dart \
+            --dart-define=APP_VERSION_CODE=11100 --dart-define=APP_VERSION_NAME=1.11.12
+          mkdir -p site/apk && cp -r build/web/. site/apk/ && cp app-version.json site/apk/app-version.json
+
+      - name: Screenshot both variants
+        run: |
+          set -e
+          (cd site/play && python3 -m http.server 8081 >/dev/null 2>&1 &)
+          (cd site/apk && python3 -m http.server 8082 >/dev/null 2>&1 &)
+          sleep 3
+          CHROME="google-chrome --headless=new --no-sandbox --disable-gpu --enable-unsafe-swiftshader --hide-scrollbars --force-device-scale-factor=1 --virtual-time-budget=30000"
+          mkdir -p shots
+          $CHROME --window-size=420,900 --screenshot=shots/update-prompt-play.png "http://localhost:8081/"
+          $CHROME --window-size=420,900 --screenshot=shots/update-prompt-apk.png "http://localhost:8082/"
+          $CHROME --window-size=1280,900 --screenshot=shots/site-copy-desktop.png "http://localhost:8082/"
+          ls -l shots
+
+      - name: Put the screenshots on the shots branch
+        run: |
+          set -e
+          git config user.name "Hyper Home build"
+          git config user.email "info@hyperhome-eg.com"
+          git checkout -b shots
+          git add shots
+          git commit -m "screenshots: update prompt in the Play build vs the direct-APK build"
+          git push origin shots --force
