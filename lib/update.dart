@@ -12,6 +12,15 @@ import 'data.dart';
 const int kAppVersionCode = int.fromEnvironment('APP_VERSION_CODE', defaultValue: 0);
 const String kAppVersionName = String.fromEnvironment('APP_VERSION_NAME', defaultValue: '1.11');
 
+/// نسخة جوجل بلاي: ممنوع التطبيق ينزّل ويثبّت APK بنفسه (ده مخالف لسياسة بلاي).
+/// الـ workflow بيبني الـ AAB بـ --dart-define=PLAY_BUILD=true، فزرار التحديث
+/// بيفتح صفحة التطبيق على بلاي بدل ما ينزّل APK. نسخة الـ APK المباشر سايباها زي ما هي.
+const bool kPlayBuild = bool.fromEnvironment('PLAY_BUILD', defaultValue: false);
+
+/// صفحة التطبيق على جوجل بلاي (نفس الـ package name اللي على الكونسول).
+const String kPlayListingUrl =
+    'https://play.google.com/store/apps/details?id=com.hyperhome.hyper_home';
+
 /// مكان ملف الإصدار (app-version.json مش version.json بتاع Flutter نفسه). على الويب بنقراه من نفس الموقع اللي التطبيق شغال منه،
 /// وعلى الأندرويد من موقع هايبر هوم.
 String get updateFileUrl {
@@ -90,20 +99,27 @@ Future<void> checkForUpdate(BuildContext context) async {
             Text(rel.notes, style: ts(12, FontWeight.w500, C.grey, h: 1.6)),
           ],
           const SizedBox(height: 10),
-          Text('التحديث بيتثبت فوق النسخة القديمة، وحسابك وعناوينك وطلباتك بتفضل زي ما هي.',
+          Text(
+              kPlayBuild
+                  ? 'التحديث بيتنزل من جوجل بلاي، وحسابك وعناوينك وطلباتك بتفضل زي ما هي.'
+                  : 'التحديث بيتثبت فوق النسخة القديمة، وحسابك وعناوينك وطلباتك بتفضل زي ما هي.',
               style: ts(11, FontWeight.w500, C.grey, h: 1.6)),
           const SizedBox(height: 16),
           GestureDetector(
             onTap: () async {
               Navigator.pop(ctx);
+              // نسخة بلاي بتفتح صفحة المتجر؛ نسخة الـ APK بتفتح لينك التحميل المباشر زي ما كانت.
+              final target = kPlayBuild ? kPlayListingUrl : rel.apkUrl;
               try {
-                await launchUrl(Uri.parse(rel.apkUrl), mode: LaunchMode.externalApplication);
+                await launchUrl(Uri.parse(target), mode: LaunchMode.externalApplication);
               } catch (_) {}
             },
             child: Container(
               height: 46,
               decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(13)),
-              child: Center(child: Text('تحميل التحديث', style: ts(13, FontWeight.w800, Colors.white))),
+              child: Center(
+                  child: Text(kPlayBuild ? 'افتح جوجل بلاي' : 'تحميل التحديث',
+                      style: ts(13, FontWeight.w800, Colors.white))),
             ),
           ),
           const SizedBox(height: 6),
