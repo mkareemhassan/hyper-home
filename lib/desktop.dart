@@ -252,7 +252,7 @@ class _DesktopSiteState extends State<DesktopSite> {
       builder: (ctx) => AlertDialog(
         title: Text('هايبر هوم', style: ts(15, FontWeight.w900, C.ink)),
         content: Text(
-          'هايبر هوم - سوبر ماركت أونلاين في بني سويف.\nتوصيل لكل المناطق، ودفع آمن، وإرجاع واستبدال.\nالدعم الفني شغال على مدار الساعة.',
+          'هايبر هوم - سوبر ماركت أونلاين في بني سويف.\nتوصيل لكل المناطق، والدفع كاش عند الاستلام، وإرجاع واستبدال.\nالدعم الفني شغال من ٩ صباحاً لـ ١١ مساءً.',
           style: ts(12.5, FontWeight.w600, C.grey, h: 1.8),
         ),
         actions: [
@@ -469,9 +469,9 @@ class _DesktopSiteState extends State<DesktopSite> {
   // ------------------------------ شريط الثقة ------------------------------
   Widget _trustStrip(BuildContext context) {
     final items = <(String, String, IconData)>[
-      ('دفع آمن', 'بطرق دفع متعددة', Icons.verified_user_outlined),
+      ('دفع عند الاستلام', 'كاش لحد باب البيت', Icons.payments_outlined),
       ('توصيل سريع', 'لجميع المناطق', Icons.local_shipping_outlined),
-      ('دعم فني متميز', 'خدمة على مدار الساعة', Icons.headset_mic_outlined),
+      ('دعم فني', 'من ٩ صباحاً لـ ١١ مساءً', Icons.headset_mic_outlined),
       ('إرجاع واستبدال', 'بكل سهولة', Icons.sync_alt),
     ];
     return Row(children: [
