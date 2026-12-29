@@ -130,7 +130,8 @@ jobs:
 
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - run: flutter build appbundle --release --dart-define=APP_VERSION_CODE=$APP_VERSION_CODE --dart-define=APP_VERSION_NAME=$APP_VERSION_NAME
+      # نسخة بلاي: التطبيق ممنوع ينزّل APK بنفسه، فزرار التحديث بيفتح صفحة جوجل بلاي.
+      - run: flutter build appbundle --release --dart-define=APP_VERSION_CODE=$APP_VERSION_CODE --dart-define=APP_VERSION_NAME=$APP_VERSION_NAME --dart-define=PLAY_BUILD=true
 
       - name: Show bundle output
         run: ls -l build/app/outputs/bundle/release/
