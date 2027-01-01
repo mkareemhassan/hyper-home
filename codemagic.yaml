@@ -12,11 +12,10 @@
 # removed from pubspec here, so the binary links neither CoreLocation nor the
 # photo library, and Info.plist carries no permission strings at all.
 #
-# Secrets are app-level environment variables on the Codemagic app (set as Secret):
-#   APP_STORE_CONNECT_ISSUER_ID
-#   APP_STORE_CONNECT_KEY_IDENTIFIER
-#   APP_STORE_CONNECT_PRIVATE_KEY      (contents of the .p8)
-#   CERTIFICATE_PRIVATE_KEY            (RSA key Codemagic uses for the distribution certificate)
+# Signing: the App Store Connect key is a Codemagic "Developer Portal" integration
+# named HyperHomeASC (Team settings > Integrations). Codemagic also needs a
+# certificate private key, kept as the app-level secret variable
+# CERTIFICATE_PRIVATE_KEY.
 #
 # Nothing here runs on push. Builds start from the Codemagic UI.
 
@@ -33,6 +32,10 @@ workflows:
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.hyperhome.hyperhome
+      # The App Store Connect key lives in this Codemagic integration, added in
+      # Team settings > Integrations > Developer Portal. The name must match exactly.
+      integrations:
+        app_store_connect: HyperHomeASC
       vars:
         BUNDLE_ID: com.hyperhome.hyperhome
         APP_VERSION: "1.11.12"
@@ -150,7 +153,5 @@ workflows:
 
     publishing:
       app_store_connect:
-        api_key: $APP_STORE_CONNECT_PRIVATE_KEY
-        key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
-        issuer_id: $APP_STORE_CONNECT_ISSUER_ID
+        auth: integration
         submit_to_testflight: true
