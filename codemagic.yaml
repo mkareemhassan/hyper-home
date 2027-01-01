@@ -7,7 +7,7 @@
 # .ipa for TestFlight.
 #
 # Scope is the same as the Play build: no courier screen, no location permission.
-# The entry point is lib/main_ios.dart, which starts the customer store only and
+# The entry point is main_ios.dart at the repo root, which starts the customer store only and
 # imports neither courier.dart nor admin.dart. geolocator and image_picker are
 # removed from pubspec here, so the binary links neither CoreLocation nor the
 # photo library, and Info.plist carries no permission strings at all.
@@ -106,7 +106,7 @@ workflows:
       - name: App icon from the 1024 master
         script: |
           set -e
-          icon=ios_icons/AppIcon-1024.png
+          icon=AppIcon-1024.png
           set_dir=ios/Runner/Assets.xcassets/AppIcon.appiconset
           for f in "$set_dir"/*.png; do
             px=$(sips -g pixelWidth "$f" | awk '/pixelWidth/ {print $2}')
@@ -138,7 +138,7 @@ workflows:
         script: |
           set -e
           flutter build ipa --release \
-            -t lib/main_ios.dart \
+            -t main_ios.dart \
             --build-name="$APP_VERSION" \
             --build-number="$BUILD_NUMBER" \
             --export-options-plist=$HOME/export_options.plist
