@@ -1,0 +1,160 @@
+# Hyper Home — iOS build for TestFlight.
+#
+# The repository has no ios/ folder. Android and web generate their platform
+# folders in CI the same way (.github/workflows/build.yml), and the December
+# iPhone build was done in the Codemagic UI and never committed. This workflow
+# generates the iOS project, strips what iOS must not carry, and builds a signed
+# .ipa for TestFlight.
+#
+# Scope is the same as the Play build: no courier screen, no location permission.
+# The entry point is main_ios.dart at the repo root, which starts the customer store only and
+# imports neither courier.dart nor admin.dart. geolocator and image_picker are
+# removed from pubspec here, so the binary links neither CoreLocation nor the
+# photo library, and Info.plist carries no permission strings at all.
+#
+# Signing: the App Store Connect key is a Codemagic "Developer Portal" integration
+# named HyperHomeASC (Team settings > Integrations). Codemagic also needs a
+# certificate private key, kept as the app-level secret variable
+# CERTIFICATE_PRIVATE_KEY.
+#
+# Nothing here runs on push. Builds start from the Codemagic UI.
+
+workflows:
+  ios-testflight:
+    name: Hyper Home iOS - TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.hyperhome.hyperhome
+      groups:
+        # CERTIFICATE_PRIVATE_KEY lives here (set as a Secret in the app's Environment variables).
+        - appstore_credentials
+      # The App Store Connect key lives in this Codemagic integration, added in
+      # Team settings > Integrations > Developer Portal. The name must match exactly.
+      integrations:
+        app_store_connect: HyperHomeASC
+      vars:
+        BUNDLE_ID: com.hyperhome.hyperhome
+        APP_VERSION: "1.11.12"
+
+    scripts:
+      - name: Generate the iOS project
+        script: |
+          set -e
+          flutter create --org com.hyperhome --project-name hyper_home --platforms=ios _ios_scaffold
+          rm -rf ios
+          cp -r _ios_scaffold/ios ./ios
+          rm -rf _ios_scaffold
+          ls ios/Runner/Info.plist
+
+      - name: Drop the plugins iOS does not need
+        script: |
+          set -e
+          python3 - <<'PY'
+          import re
+          p = 'pubspec.yaml'
+          s = open(p, encoding='utf-8').read()
+          for dep in ('geolocator', 'image_picker'):
+              s = re.sub(r'^[ \t]*%s:.*\n' % dep, '', s, flags=re.M)
+          open(p, 'w', encoding='utf-8').write(s)
+          left = [l for l in s.splitlines() if re.match(r'^[ \t]*(geolocator|image_picker):', l)]
+          if left:
+              raise SystemExit('still in pubspec: %s' % left)
+          print('pubspec trimmed: no geolocator, no image_picker')
+          PY
+
+      - name: Bundle id, display name, no permissions, iPhone only
+        script: |
+          set -e
+          python3 - <<'PY'
+          import os, plistlib, re
+
+          bundle = os.environ['BUNDLE_ID']
+
+          # 1. Bundle identifier + iPhone-only in the Xcode project.
+          pbx = 'ios/Runner.xcodeproj/project.pbxproj'
+          s = open(pbx, encoding='utf-8').read()
+          s = s.replace('com.hyperhome.hyperHomeTests', bundle + '.tests')
+          s = s.replace('com.hyperhome.hyperHome', bundle)
+          s = s.replace('TARGETED_DEVICE_FAMILY = "1,2";', 'TARGETED_DEVICE_FAMILY = 1;')
+          s = s.replace('TARGETED_DEVICE_FAMILY = 1,2;', 'TARGETED_DEVICE_FAMILY = 1;')
+          open(pbx, 'w', encoding='utf-8').write(s)
+          ids = sorted(set(re.findall(r'PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);', s)))
+          print('bundle identifiers in the project:', ids)
+          if bundle not in ids:
+              raise SystemExit('bundle id was not written into the project')
+
+          # 2. Info.plist: Arabic name, no encryption question, no permission strings.
+          pl = 'ios/Runner/Info.plist'
+          with open(pl, 'rb') as f:
+              d = plistlib.load(f)
+          d['CFBundleDisplayName'] = '\u0647\u0627\u064a\u0628\u0631 \u0647\u0648\u0645'
+          d['CFBundleName'] = 'Hyper Home'
+          d['ITSAppUsesNonExemptEncryption'] = False
+          d['NSLocationWhenInUseUsageDescription'] = None
+          d['NSLocationAlwaysAndWhenInUseUsageDescription'] = None
+          d['NSLocationAlwaysUsageDescription'] = None
+          d['NSCameraUsageDescription'] = None
+          d['NSPhotoLibraryUsageDescription'] = None
+          d['NSMicrophoneUsageDescription'] = None
+          d = {k: v for k, v in d.items() if v is not None}
+          with open(pl, 'wb') as f:
+              plistlib.dump(d, f)
+          print('Info.plist keys:', sorted(d.keys()))
+          PY
+
+      - name: App icon from the 1024 master
+        script: |
+          set -e
+          icon=AppIcon-1024.png
+          set_dir=ios/Runner/Assets.xcassets/AppIcon.appiconset
+          for f in "$set_dir"/*.png; do
+            px=$(sips -g pixelWidth "$f" | awk '/pixelWidth/ {print $2}')
+            sips -z "$px" "$px" "$icon" --out "$f" >/dev/null
+          done
+          sips -g pixelWidth "$set_dir"/Icon-App-1024x1024@1x.png
+          # Apple refuses an app icon with an alpha channel.
+          python3 - <<'PY'
+          from PIL import Image
+          import glob
+          for f in glob.glob('ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png'):
+              im = Image.open(f)
+              if im.mode in ('RGBA', 'LA', 'P'):
+                  im.convert('RGB').save(f)
+          print('icons flattened to RGB')
+          PY
+
+      - name: Flutter dependencies
+        script: |
+          set -e
+          flutter --version
+          flutter pub get
+
+      - name: Set up code signing
+        script: |
+          xcode-project use-profiles
+
+      - name: Build the signed ipa
+        script: |
+          set -e
+          flutter build ipa --release \
+            -t main_ios.dart \
+            --build-name="$APP_VERSION" \
+            --build-number="$BUILD_NUMBER" \
+            --export-options-plist=$HOME/export_options.plist
+          ls -la build/ios/ipa/
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
