@@ -32,6 +32,9 @@ workflows:
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.hyperhome.hyperhome
+      groups:
+        # CERTIFICATE_PRIVATE_KEY lives here (set as a Secret in the app's Environment variables).
+        - appstore_credentials
       # The App Store Connect key lives in this Codemagic integration, added in
       # Team settings > Integrations > Developer Portal. The name must match exactly.
       integrations:
